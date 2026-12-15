@@ -52,6 +52,12 @@
     [Parameter] public bool HasDropdown { get; set; }
     [Parameter] public bool Dropdown { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
+
+    /// <summary>
+    /// Ignores the second and later clicks of a double or triple click (the browser's click count), so a
+    /// button that toggles a state is not turned straight back by a double-click. Keyboard presses still count.
+    /// </summary>
+    [Parameter] public bool SingleClickOnly { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private bool EffectiveShowTooltip =>
@@ -87,9 +93,10 @@
         : !string.IsNullOrWhiteSpace(IconAlt) ? IconAlt.Trim()
         : null;
 
-    private async Task HandleClickAsync()
+    private async Task HandleClickAsync(MouseEventArgs e)
     {
         if (Disabled) return;
+        if (SingleClickOnly && e.Detail > 1) return;
         RecordControlAction("Clicked", !string.IsNullOrWhiteSpace(Label) ? Label : ResolvedTitle);
         if (OnClick.HasDelegate)
             await OnClick.InvokeAsync();

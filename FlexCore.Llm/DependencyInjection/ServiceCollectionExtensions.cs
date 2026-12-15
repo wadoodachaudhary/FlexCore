@@ -1,5 +1,6 @@
 using Fx.ControlKit.Llm.Chunking;
 using Fx.ControlKit.Llm.Configuration;
+using Fx.ControlKit.Llm.Inference;
 using Fx.ControlKit.Llm.Pricing;
 using Fx.ControlKit.Llm.Providers;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +24,12 @@ public static class ServiceCollectionExtensions
     /// <see cref="LlmOptions"/> binds from the <c>Llm</c> section of
     /// <paramref name="configuration"/>.
     /// </summary>
+    public static IServiceCollection AddFlexKitLlm(this IServiceCollection services, IConfiguration configuration, Action<LlmBuilder>? configure = null)
+        => AddFlexCoreLlm(services, configuration, configure);
+
+    public static IServiceCollection AddFlexKitLlm(this IServiceCollection services, Action<LlmOptions> configureOptions, Action<LlmBuilder>? configure = null)
+        => AddFlexCoreLlm(services, configureOptions, configure);
+
     public static IServiceCollection AddFlexCoreLlm(this IServiceCollection services, IConfiguration configuration, Action<LlmBuilder>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -110,6 +117,12 @@ public static class ServiceCollectionExtensions
             sp.GetService<ILogger<LlmClient>>(),
             sp.GetRequiredService<ILlmRequestOverrides>(),
             sp.GetRequiredService<IModelConfigStore>()));
+
+        services.TryAddSingleton<IGeminiInferenceLayer>(sp => new GeminiInferenceLayer(
+            sp.GetRequiredService<ILlmClient>(),
+            sp.GetRequiredService<IHttpClientFactory>(),
+            sp.GetRequiredService<IOptions<LlmOptions>>(),
+            sp.GetService<ILogger<GeminiInferenceLayer>>()));
 
         configure?.Invoke(new LlmBuilder(services));
         return services;

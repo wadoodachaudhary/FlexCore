@@ -27,7 +27,8 @@ public static class CrystalReportXmlVersion
     // Version 61 carries boolean field styles, time-field clocks and horizontal chart typography.
     // Version 62 corrects Boolean count masks and recovers usable horizontal charts with damaged drawing styles.
     // Version 63 also clears flat-bar-only legend flags saved without a key style for a horizontal chart.
-    public const int Current = 63;
+    // Version 65 preserves the text rotation of native cross-tab cell templates.
+    public const int Current = 65;
     public const string Attribute = "FlexKitXmlVersion";
     /// <summary>The first version that writes the main report's <c>ReportOptions/@ShowAllHeadersOnDrillDown</c>.</summary>
     internal const int DrillHeaderOption = 5;

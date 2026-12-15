@@ -18,6 +18,7 @@
        aria-invalid="@(_rejectedText != null ? "true" : null)"
        @oninput="OnInputBuffer"
        @onchange="OnNativeChange"
+       @onblur="LeaveHandler"
        @onkeydown="OnKeyDown" />
 
 @code {
@@ -39,6 +40,13 @@
     /// the VB6 txtX.Text = "" after Validate. The bound value is synced to
     /// null through ValueChanged.</summary>
     [Parameter] public bool ClearOnCommit { get; set; }
+
+    // Wadood Chaudhary, 2026-11-27: text typed in again exactly as it was is still an entry.
+    /// <summary>Leaving the box (Tab, a click elsewhere) after typing commits the
+    /// typed text even when it ends as it began: browsers send no change event
+    /// then, so without this only Enter commits it. Off by default, so other
+    /// boxes send nothing to the server when they lose focus.</summary>
+    [Parameter] public bool CommitUnchangedEdit { get; set; }
 
     /// <summary>Event fired when value changes.</summary>
     [Parameter] public EventCallback<NumericChangeEventArgs<TValue>> ValueChange { get; set; }
@@ -118,6 +126,23 @@
         _pendingText = null;
         _refocusAfterEpochBump = false;
         await CommitAsync(e.Value?.ToString() ?? "");
+    }
+
+    private EventCallback<Microsoft.AspNetCore.Components.Web.FocusEventArgs> LeaveHandler =>
+        CommitUnchangedEdit
+            ? EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.FocusEventArgs>(this, OnLeave)
+            : default;
+
+    // The change event comes before blur and clears _pendingText, so a changed
+    // value is committed once; a rejected draft is left for the user to fix.
+    private async Task OnLeave(Microsoft.AspNetCore.Components.Web.FocusEventArgs e)
+    {
+        if (_pendingText == null || _rejectedText != null) return;
+        var text = _pendingText;
+        _pendingText = null;
+        _suppressDuplicateChange = false;
+        _refocusAfterEpochBump = false;
+        await CommitAsync(text);
     }
 
     private async Task CommitAsync(string rawText)

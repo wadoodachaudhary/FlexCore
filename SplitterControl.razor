@@ -73,6 +73,12 @@
     /// opens between the content and the bar when the bar is dragged past it.</summary>
     [Parameter] public bool ShrinkPrimaryToContent { get; set; }
 
+    /// <summary>With <see cref="ShrinkPrimaryToContent"/>: the primary pane's content takes the size the bar
+    /// gives it (the host resizes it from <see cref="OnResizeCommitted"/>, as a grid scales its columns), so
+    /// a drag or a key is not stopped at the content's present size. The pane still hugs content that is
+    /// narrower than the bar's size.</summary>
+    [Parameter] public bool ContentFollowsSize { get; set; }
+
     /// <summary>Size restored by double-clicking the bar; defaults to the first size seen.</summary>
     [Parameter] public double? DefaultPrimarySize { get; set; }
     [Parameter] public bool ResetOnDoubleClick { get; set; } = true;
@@ -110,7 +116,7 @@
 
     private sealed record PreviewOptions(bool Vertical, bool Proportional, double MinPrimarySize,
         double MaxPrimarySize, string? MinPrimary, string? MaxPrimary, string? MinSecondary,
-        bool ShrinkPrimaryToContent, bool Disabled);
+        bool ShrinkPrimaryToContent, bool ContentFollowsSize, bool Disabled);
 
     private bool Proportional => SizeMode == SplitterSizeMode.Proportional;
 
@@ -250,9 +256,13 @@
         {
             var axis = Vertical ? "width" : "height";
             var floor = ResolveConstraint(MinSecondary, double.NaN);
-            return double.IsNaN(floor)
+            var minimum = double.IsNaN(floor)
                 ? $"min-{axis}:0"
                 : $"min-{axis}:{floor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}{(Proportional ? "%" : "px")}";
+            // A shrink-to-content primary pane can be squeezed, so the far pane claims only its floor and what
+            // is left over: claiming its content's own size would draw the primary short of where the bar was
+            // let go. A percentage, so that in a container of indefinite height it still takes its content's.
+            return ShrinkPrimaryToContent ? $"flex:1 1 0%;{minimum}" : minimum;
         }
     }
 
@@ -277,7 +287,7 @@
             }
 
             var options = new PreviewOptions(Vertical, Proportional, MinPrimarySize, MaxPrimarySize,
-                MinPrimary, MaxPrimary, MinSecondary, ShrinkPrimaryToContent, Disabled);
+                MinPrimary, MaxPrimary, MinSecondary, ShrinkPrimaryToContent, ContentFollowsSize, Disabled);
             if (options == _previewOptions && _previewElementId == _rootElement.Id) return;
             // Claim the registration BEFORE the first await: renders that land during the
             // import / enable round trips (a page still loading re-renders constantly) must
@@ -313,7 +323,7 @@
             // Parent bindings may render synchronously. Keep pane contents out of those
             // intermediate passes and publish one settled splitter render at the end.
             _committingPreview = true;
-            try { await ApplySizeAsync(ClampSize(size)); }
+            try { await ApplySizeAsync(ClampSize(size), notifyUnchanged: ContentFollowsBar); }
             finally
             {
                 _committingPreview = false;
@@ -406,24 +416,64 @@
         var back = Vertical ? "ArrowLeft" : "ArrowUp";
         var forward = Vertical ? "ArrowRight" : "ArrowDown";
 
+        double? drawn = null, contentSize = null;
+        if (ShrinkPrimaryToContent && (e.Key == back || e.Key == forward || e.Key == "End"))
+        {
+            // The size is only a ceiling here: a step starts from the size the pane is drawn at and
+            // never goes past its content, as a drag does. Without a browser the stored size is used.
+            if (await MeasureShrinkPaneAsync() is { Length: 2 } pane && pane[0] > 0)
+            {
+                drawn = pane[0];
+                if (pane[1] > 0 && !ContentFollowsSize) contentSize = pane[1];
+            }
+        }
+
+        // Read after the measurement: an earlier key press may have been applied while it was awaited.
+        var from = drawn is { } size ? Math.Min(_runtimePrimarySize, size) : _runtimePrimarySize;
         double next;
-        if (e.Key == back) next = _runtimePrimarySize - KeyboardStep;
-        else if (e.Key == forward) next = _runtimePrimarySize + KeyboardStep;
+        if (e.Key == back) next = from - KeyboardStep;
+        else if (e.Key == forward) next = from + KeyboardStep;
         else if (e.Key == "Home") next = ResolveMin();
         else if (e.Key == "End") next = ResolveMax();
         else return;
 
-        await ApplySizeAsync(ClampSize(next));
+        if (contentSize is { } limit) next = Math.Min(next, limit);
+        next = ClampSize(next);
+        // A key that would not move the pane stores nothing, as a drag released where it began.
+        if (drawn is not null && Math.Abs(next - from) < 0.5)
+            return;
+        await ApplySizeAsync(next, notifyUnchanged: ContentFollowsBar);
     }
 
-    private async Task ApplySizeAsync(double size)
+    private async Task<double[]?> MeasureShrinkPaneAsync()
     {
-        if (Math.Abs(size - _runtimePrimarySize) < 0.01)
+        try
+        {
+            _module ??= await ImportModuleAsync();
+            return await _module.InvokeAsync<double[]?>("measureShrinkPane", _rootElement, Vertical, Proportional);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // A pane whose content follows the bar is drawn at its content's size, not at the stored ceiling, so a
+    // move to the ceiling itself still moves the pane and its content must hear of it.
+    private bool ContentFollowsBar => ShrinkPrimaryToContent && ContentFollowsSize;
+
+    private async Task ApplySizeAsync(double size, bool notifyUnchanged = false)
+    {
+        var unchanged = Math.Abs(size - _runtimePrimarySize) < 0.01;
+        if (unchanged && !notifyUnchanged)
             return;
 
-        _runtimePrimarySize = size;
-        if (PrimarySizeChanged.HasDelegate)
-            await PrimarySizeChanged.InvokeAsync(size);
+        if (!unchanged)
+        {
+            _runtimePrimarySize = size;
+            if (PrimarySizeChanged.HasDelegate)
+                await PrimarySizeChanged.InvokeAsync(size);
+        }
         if (OnResizeCommitted.HasDelegate)
             await OnResizeCommitted.InvokeAsync(size);
     }

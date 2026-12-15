@@ -136,15 +136,15 @@ public sealed partial class ReportLayoutSession
     private VariableSnapshot? _printStart;
     private sealed record PrintBandKey(ReportLayoutSession Owner, string Section, int Row, int Occurrence);
     private sealed record PrintItemKey(PrintBandKey Band, string Element);
-    private sealed record PrintSectionFormat(bool Suppressed, bool Hidden, bool Before, bool After, bool Keep, bool Bottom, bool Underlay, bool Reset, string Background)
+    private sealed record PrintSectionFormat(bool Suppressed, bool Hidden, bool Before, bool After, bool Keep, bool Bottom, bool Underlay, bool Reset, string Background, ReportLayoutArea? Area)
     {
         public static PrintSectionFormat Read(ReportDesignerSection s) => new(s.IsSuppressed, s.HideForDrillDown, s.NewPageBefore, s.NewPageAfter,
-            s.KeepTogether, s.PrintAtBottomOfPage, s.UnderlayFollowingSections, s.ResetPageNumberAfter, s.BackgroundColor);
+            s.KeepTogether, s.PrintAtBottomOfPage, s.UnderlayFollowingSections, s.ResetPageNumberAfter, s.BackgroundColor, s.RuntimeArea);
         public void Apply(ReportDesignerSection s)
         {
             s.IsSuppressed = Suppressed; s.HideForDrillDown = Hidden; s.NewPageBefore = Before; s.NewPageAfter = After;
             s.KeepTogether = Keep; s.PrintAtBottomOfPage = Bottom; s.UnderlayFollowingSections = Underlay;
-            s.ResetPageNumberAfter = Reset; s.BackgroundColor = Background;
+            s.ResetPageNumberAfter = Reset; s.BackgroundColor = Background; s.RuntimeArea = Area;
         }
     }
 
@@ -295,7 +295,7 @@ public sealed partial class ReportLayoutSession
         var furnitureLinks = new HashSet<(ReportLayoutSession Child, int Page)>();
         var blanks = new Dictionary<(ReportLayoutSession Owner, string Section, int Occurrence), bool>();
         var caches = new Dictionary<PrintBandKey, Dictionary<(string Name, int Row), object?>>();
-        var leaving = new Dictionary<PrintBandKey, bool>();
+        var leaving = new Dictionary<PrintBandKey, (bool Section, bool Area)>();
         var lastOffsets = LastFragmentOffsets(pages);
         // Every band cache is stored through Store, which notes the bands whose cache holds a failure for the next page break,
         // and the failures that may run again on a later page, with what they read (held: one for each formula of a band). A
@@ -410,8 +410,9 @@ public sealed partial class ReportLayoutSession
                             part: pages[pageIndex].BrokenPart is { } broken && broken.Band == key ? broken.Part : opener.Offset + opener.Height,
                             read: leavingOwner.ConditionReads(opener.Band.Section.Id, "EnableNewPageBefore"));
                         var assigned = leavingOwner.CaptureVariables();
-                        leaving[key] = leavingOwner.ApplySectionConditions(leavingOwner.ApplySectionConditions(original, opener.Band.Row, only: "EnableNewPageBefore"),
-                            opener.Band.Row, true, only: "EnableNewPageBefore").NewPageBefore;
+                        var beforeFormat = leavingOwner.ApplySectionConditions(leavingOwner.ApplySectionConditions(original, opener.Band.Row, only: "EnableNewPageBefore"),
+                            opener.Band.Row, true, only: "EnableNewPageBefore");
+                        leaving[key] = (beforeFormat.NewPageBefore, beforeFormat.RuntimeArea?.NewPageBefore == true);
                         leavingOwner.UndoAssignments(unformatted, assigned);
                         leavingOwner._bandFormulaCache.Clear();
                         foreach (var value in formatted) leavingOwner._bandFormulaCache.Add(value.Key, value.Value);
@@ -457,17 +458,21 @@ public sealed partial class ReportLayoutSession
                             var later = decided is null && (owner.MutableCondition(owner._layout.SectionConditions, band.Section.Id, "EnableNewPageBefore")
                                 || owner.MutableCondition(owner._layout.AreaConditions, band.Section.Id, "EnableNewPageBefore")) ? "EnableNewPageBefore" : null;
                             var formatted = owner.ApplySectionConditions(owner.ApplySectionConditions(original, band.Row, endingOnly: false, skip: decided ?? later), band.Row, true, endingOnly: false, skip: decided ?? later);
-                            if (later is not null && owner.Visible(formatted))
+                            if (later is not null && (owner.Visible(formatted) || owner.HasPageBoundary(original)))
                             {
                                 // The part of the band this page prints formats before the break; what it prints on a later page runs there
                                 // (as without a New Page Before). A band that breaks moves whole to the next page, which decides it again
                                 // from the same part.
                                 var part = ReferenceEquals(band, placement.Band) ? placement.Offset + placement.Height : int.MaxValue;
                                 BandFormulas(owner, original, band.Row, placed: band, part: part);
-                                formatted.NewPageBefore = owner.ApplySectionConditions(owner.ApplySectionConditions(original, band.Row, only: later), band.Row, true, only: later).NewPageBefore;
+                                var beforeFormat = owner.ApplySectionConditions(owner.ApplySectionConditions(original, band.Row, only: later), band.Row, true, only: later);
+                                formatted.NewPageBefore = beforeFormat.NewPageBefore;
+                                if (formatted.RuntimeArea is { } area && beforeFormat.RuntimeArea is { } beforeArea)
+                                    formatted.RuntimeArea = area with { NewPageBefore = beforeArea.NewPageBefore };
                             }
                             visible = owner.Visible(formatted); formats[key] = PrintSectionFormat.Read(formatted);
-                            if (decided is not null) formats[key] = formats[key] with { Before = before };
+                            if (decided is not null) formats[key] = formats[key] with { Before = before.Section,
+                                Area = formats[key].Area is { } area ? area with { NewPageBefore = before.Area } : null };
                             Store(key, owner);
                             visibility.Add(key, visible); return visible;
                         }

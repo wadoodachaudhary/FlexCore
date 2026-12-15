@@ -14325,6 +14325,22 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
 
     private enum BestFitOnLoadState { Pending, FittedWithoutRows, Done }
     private BestFitOnLoadState _bestFitOnLoadState;
+
+    /// <summary>CssClass token a BestFitOnLoad grid carries until its opening fit has sized the columns: the
+    /// grid is laid out (so it can be measured) but not painted, so it never shows at its declared widths
+    /// first. A host that sizes itself from the grid (a pane that hugs it) can hide with it, e.g.
+    /// <c>.my-pane:has(.fx-grid-fitting) { visibility: hidden; }</c>.</summary>
+    public const string OpeningBestFitCssClass = "fx-grid-fitting";
+
+    // Until the opening fit has run on a laid-out grid. A grid whose browser side cannot watch for its size
+    // (no observer) is shown rather than left hidden.
+    private bool IsAwaitingOpeningBestFit =>
+        BestFitOnLoad
+        && !IsPageWidth
+        && _bestFitOnLoadState == BestFitOnLoadState.Pending
+        && AutoFitUseDomMeasurement
+        && !(_bestFitOnLoadAwaitingLayout && !_pageWidthObserverRegistered)
+        && Columns.Any(IsColumnVisible);
     // The column instances the opening fit sized: a column set that shares none of them was replaced.
     private HashSet<GridColumn>? _bestFitOnLoadColumns;
     private bool _bestFitOnLoadAwaitingLayout;
@@ -14454,7 +14470,7 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
         _bestFitOnLoadLayoutChanged = false;
 
         var generation = _bestFitOnLoadGeneration;
-        var laidOut = await BestFitOnLoadFitAsync(visible, generation);
+        var (laidOut, widthsChanged) = await BestFitOnLoadFitAsync(visible, generation);
         if (generation != _bestFitOnLoadGeneration)
         {
             // A state was restored while the browser measured: fit the restored view instead (the measurement
@@ -14467,14 +14483,22 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
         {
             // Not laid out (a hidden tab or pane): fitting now would size every column to nothing.
             // The container observer reports the size the grid gets when it is shown.
+            var wasHidden = IsAwaitingOpeningBestFit;
             _bestFitOnLoadAwaitingLayout = true;
             await EnsurePageWidthObserverRegisteredAsync(untilShown: true);
+            if (wasHidden != IsAwaitingOpeningBestFit)
+                await InvokeAsync(StateHasChanged);
             return;
         }
 
+        // The fitted widths and the end of the hidden opening land in one render, so the grid is first
+        // painted at its fitted size.
+        var hidden = IsAwaitingOpeningBestFit;
         _bestFitOnLoadState = hasRows ? BestFitOnLoadState.Done : BestFitOnLoadState.FittedWithoutRows;
         _bestFitOnLoadColumns = visible.ToHashSet();
         await StopAwaitingLayoutAsync();
+        if (widthsChanged || hidden != IsAwaitingOpeningBestFit)
+            await InvokeAsync(StateHasChanged);
     }
 
     private async Task StopAwaitingLayoutAsync()
@@ -14487,26 +14511,27 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
             await UnregisterPageWidthObserverAsync();
     }
 
-    // The opening fit: Best Fit All Columns over the columns the user has not sized. False when the browser
-    // measured a grid that is not laid out; the measurement reports the scroll area's width when it is.
-    private async Task<bool> BestFitOnLoadFitAsync(List<GridColumn> visible, int generation)
+    // The opening fit: Best Fit All Columns over the columns the user has not sized. LaidOut is false when the
+    // browser measured a grid that is not laid out (the measurement reports the scroll area's width when it is);
+    // WidthsChanged when the caller must render the widths it set.
+    private async Task<(bool LaidOut, bool WidthsChanged)> BestFitOnLoadFitAsync(List<GridColumn> visible, int generation)
     {
         var targets = visible.Where(c => c.AllowAutoFit && !IsUserSizedColumn(c)).ToList();
         if (targets.Count == 0)
-            return true;
+            return (true, false);
 
         var rows = BuildAutoFitRows(out var rowsAreView);
         var sampleSize = Math.Max(1, AutoFitSampleSize);
         var sample = rows.Count > sampleSize ? rows.GetRange(0, sampleSize) : rows;
         var measured = await MeasureColumnContentWidthsAsync(targets, rowsAreView ? rows : null);
         if (generation != _bestFitOnLoadGeneration)
-            return true;
+            return (true, false);
         if (_autoFitMeasuredContainerPx == 0)
-            return false;
+            return (false, false);
 
         // While the browser measured: Page Width turned on, or a width restored or set by the user, wins.
         if (!BestFitOnLoad || IsPageWidth)
-            return true;
+            return (true, false);
         targets = targets.Where(c => IsColumnVisible(c) && !IsUserSizedColumn(c)).ToList();
         var changes = ColumnAutoFit.ComputeBestFit(
             BuildAutoFitTargets(targets, sample), measured, AutoFitMinWidth, AutoFitMaxWidth, _autoFitCeilingPx, AutoFitWidthScale);
@@ -14516,9 +14541,7 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
         var modeChanged = EffectiveWidthMode != GridWidthMode.FitColumns;
         if (modeChanged)
             _runtimeWidthMode = GridWidthMode.FitColumns;
-        if (changes.Count > 0 || modeChanged)
-            await InvokeAsync(StateHasChanged);
-        return true;
+        return (true, changes.Count > 0 || modeChanged);
     }
 
     private async Task SyncPageWidthAfterRenderAsync()
@@ -14781,6 +14804,81 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
         await FireLayoutChangedAsync();
         await InvokeAsync(StateHasChanged);
     }
+
+    /// <summary>Scales the visible columns in proportion, growing or shrinking them, so the grid is
+    /// <paramref name="gridWidthPx"/> wide: what a host calls when the user resizes the pane that holds a
+    /// grid as wide as its columns (a splitter's OnResizeCommitted). Columns with AllowAutoFit off (tick
+    /// boxes, icons) keep their widths; the rest keep their bounds, and when they cannot shrink further the
+    /// grid scrolls. The widths count as the user's, as a drag on a column divider does.</summary>
+    public async Task ScaleColumnsToWidthAsync(double gridWidthPx)
+    {
+        if (!double.IsFinite(gridWidthPx) || gridWidthPx <= 0)
+            return;
+        var targets = VisibleColumns.ToList();
+        if (targets.Count == 0)
+            return;
+
+        double available = 0;
+        if (AutoFitUseDomMeasurement)
+        {
+            try
+            {
+                _gridJsModule ??= await ImportGridJsModuleAsync();
+                available = await ColumnAutoFit.MeasureAvailableWidthAsync(_gridJsModule, _gridHostElement, ColumnAutoFitDomOptions.Grid, gridWidthPx);
+            }
+            catch
+            {
+            }
+        }
+        if (available <= 0)
+            return;
+
+        var modeChanged = await ExitPageWidthForManualSizingAsync();
+        var autoFitTargets = BuildAutoFitTargets(targets, null);
+        // Scale after scale keeps the proportions the columns had before the first: a column held at its minimum
+        // by a narrow pane takes its share again when the pane widens. Any other change of width starts afresh.
+        var sameAsLastScale = _scaleColumnsResult != null
+                              && targets.All(c => _scaleColumnsResult.TryGetValue(c, out var w) && Math.Abs(GetColumnWidthPx(c) - w) < 0.5)
+                              && targets.All(c => _scaleColumnsBasis!.ContainsKey(c));
+        if (!sameAsLastScale)
+            _scaleColumnsBasis = targets.ToDictionary(c => c, GetColumnWidthPx);
+        var basis = targets.Select(c => _scaleColumnsBasis![c]).ToList();
+        var changes = ColumnAutoFit.ComputeScaleToWidth(
+            autoFitTargets, available, AutoFitMinWidth, AutoFitMaxWidth, double.PositiveInfinity, basis);
+        if (changes.Count == 0 && !modeChanged)
+        {
+            _scaleColumnsResult = targets.ToDictionary(c => c, GetColumnWidthPx);
+            return;
+        }
+
+        foreach (var change in changes)
+        {
+            var col = targets[change.Index];
+            var old = change.OldWidth;
+            var width = change.NewWidth;
+            if (EventsRef?.ColumnResizing.HasDelegate == true)
+            {
+                var resizing = new ResizeEventArgs { Field = col.Field, OldWidth = old, NewWidth = width };
+                await EventsRef.ColumnResizing.InvokeAsync(resizing);
+                if (resizing.Cancel)
+                    continue;
+            }
+            col.RuntimeWidth = width;
+            RememberUserColumnWidth(col);
+            if (EventsRef?.ColumnResized.HasDelegate == true)
+                await EventsRef.ColumnResized.InvokeAsync(
+                    new ResizeEventArgs { Field = col.Field, OldWidth = old, NewWidth = width });
+        }
+        _scaleColumnsResult = targets.ToDictionary(c => c, GetColumnWidthPx);
+
+        await SaveGridSettingsAsync();
+        await FireLayoutChangedAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // ScaleColumnsToWidthAsync: the widths whose proportions it keeps, and the widths it last gave.
+    private Dictionary<GridColumn, double>? _scaleColumnsBasis;
+    private Dictionary<GridColumn, double>? _scaleColumnsResult;
 
     private async Task HeaderMenuPrint()
     {
@@ -18434,6 +18532,15 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
         }
 
         await SelectProgrammaticCellAsync(row, col.Field);
+
+        // Focusing the editor scrolls it into view only when the row is rendered.
+        // With row windowing a row outside the rendered window has no editor yet,
+        // so ask for the active cell to be revealed: that moves the window to the
+        // row, and the editor takes the focus as soon as it mounts. Not when the
+        // selection was refused and the active cell stayed where it was.
+        if (_activeCell.HasValue && _activeCell.Value.RowIndex == rowIndex)
+            _pendingActiveCellScrollIntoView = true;
+
         if (CanToggleCheckboxColumn(col))
         {
             await FocusGridHostAsync();

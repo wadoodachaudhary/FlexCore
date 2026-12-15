@@ -7,6 +7,57 @@ export function measureSplitter(rootEl, vertical) {
 }
 
 const splitterPreviews = new WeakMap();
+// Shrink-to-content panes seen at the size of their content; kept across re-attachment.
+const contentSized = new WeakSet();
+
+// A shrink-to-content pane's drawn size and the size its content allows, in layout pixels.
+// A pane drawn smaller than its ceiling, and not merely squeezed there by its container, takes its size
+// from its content and is remembered as such. That content can narrow with the pane afterwards (a grid
+// that scrolls inside it) and then reports only the pane's own size, so once the ceiling binds such a
+// pane is measured with the ceiling lifted. Each such measurement is one synchronous layout: nothing is
+// painted in between, and what was scrolled in the pane is put back. Content that fills whatever it is
+// given is never recognised and keeps its scroll size as the limit.
+function readShrinkPane(root, primary, vertical, container, measure) {
+    const win = root.ownerDocument.defaultView;
+    const rootRect = root.getBoundingClientRect();
+    const scale = (vertical ? rootRect.width / root.offsetWidth : rootRect.height / root.offsetHeight) || 1;
+    const size = () => { const rect = primary.getBoundingClientRect(); return (vertical ? rect.width : rect.height) / scale; };
+    // The pane's size with one inline style changed for the length of the measurement.
+    const sizeWith = (property, value) => {
+        const scrolled = [];
+        for (const el of [primary, ...primary.querySelectorAll('*')])
+            if (el.scrollLeft || el.scrollTop) scrolled.push([el, el.scrollLeft, el.scrollTop]);
+        const saved = primary.style[property];
+        primary.style[property] = value;
+        const result = size();
+        primary.style[property] = saved;
+        for (const [el, left, top] of scrolled) { el.scrollLeft = left; el.scrollTop = top; }
+        return result;
+    };
+    const ceiling = vertical ? 'maxWidth' : 'maxHeight';
+    const computed = win.getComputedStyle(primary)[ceiling];
+    const limit = computed.endsWith('%') ? parseFloat(computed) * container / 100 : parseFloat(computed);
+    const below = value => value > 0 && !(value >= limit - 0.5);
+    const current = size();
+    let content = vertical ? primary.scrollWidth : primary.scrollHeight;
+    if (below(current)) {
+        // A pane its container has squeezed springs back to the ceiling once it may not shrink.
+        if (!contentSized.has(root) && below(sizeWith('flexShrink', '0'))) contentSized.add(root);
+    } else if (measure && contentSized.has(root)) content = Math.max(content, sizeWith(ceiling, 'none'));
+    const known = contentSized.has(root);
+    return { current, content: known ? Math.max(content, current) : content, known };
+}
+
+// For the keyboard: [drawn size, content size] of a shrink-to-content pane in the splitter's own unit.
+export function measureShrinkPane(root, vertical, proportional) {
+    const primary = root?.querySelector(':scope > .fx-splitter-primary');
+    const container = measureSplitter(root, vertical);
+    if (!primary || container <= 0) return null;
+    const pane = readShrinkPane(root, primary, vertical, container, true);
+    const unit = proportional ? container / 100 : 1;
+    // Only a pane known by its content has a content size to stop at; 0 leaves the keyboard unlimited.
+    return [pane.current / unit, pane.known ? pane.content / unit : 0];
+}
 
 export function disableSplitterPreview(root) {
     splitterPreviews.get(root)?.dispose();
@@ -142,8 +193,9 @@ export function enableSplitterPreview(root, dotNetRef, options, revision) {
         const floor = resolve(options.minSecondary, NaN, container);
         if (Number.isFinite(floor)) max = Math.min(max,
             (options.proportional ? 100 : container) - floor - (vertical ? barRect.width : barRect.height) / unitPx);
-        if (options.shrinkPrimaryToContent) {
-            const contentSize = vertical ? primary.scrollWidth : primary.scrollHeight;
+        // Content that follows the bar (a grid scaling its columns) is not a limit.
+        if (options.shrinkPrimaryToContent && !options.contentFollowsSize) {
+            const contentSize = readShrinkPane(root, primary, vertical, container, true).content;
             if (contentSize > 0) max = Math.min(max, options.proportional ? contentSize / container * 100 : contentSize);
         }
         max = Math.max(min, max);
@@ -183,11 +235,21 @@ export function enableSplitterPreview(root, dotNetRef, options, revision) {
         try { bar.setPointerCapture(event.pointerId); } catch { }
     };
     const stopMouse = event => { if (!options.disabled && event.button === 0) stop(event); };
+    // The pane is looked at when the bar is attached and when it takes the focus, so a pane the keyboard
+    // narrows first is already known by its content when the pointer comes.
+    const note = () => {
+        if (disposed || !options.shrinkPrimaryToContent || !root.isConnected) return;
+        const container = measureSplitter(root, options.vertical);
+        if (container > 0) readShrinkPane(root, primary, options.vertical, container, false);
+    };
     bar.addEventListener('pointerdown', onDown);
     bar.addEventListener('mousedown', stopMouse);
+    bar.addEventListener('focus', note);
+    win.requestAnimationFrame(note);
     splitterPreviews.set(root, { dispose: () => {
         disposed = true; generation++; finish(false, 'preview disabled');
         bar.removeEventListener('pointerdown', onDown);
         bar.removeEventListener('mousedown', stopMouse);
+        bar.removeEventListener('focus', note);
     } });
 }

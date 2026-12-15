@@ -14,6 +14,8 @@ public class ReportTab
     /// <summary>Owned native execution snapshot used for group drill-down without rerunning the main query.</summary>
     public ReportLayoutSession? NativeSession { get; set; }
     internal string NativeGroupId { get; set; } = "";
+    /// <summary>The definition a main report's tab was laid out from; null for drill and subreport tabs.</summary>
+    internal ReportDefinition? SourceDefinition { get; set; }
 
     public List<string> RuntimeDiagnostics { get; set; } = new();
 

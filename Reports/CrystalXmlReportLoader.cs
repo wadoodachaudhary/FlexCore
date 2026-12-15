@@ -930,8 +930,13 @@ public partial class CrystalXmlReportLoader
         return ReportAlignment.Center;
     }
 
-    private List<TableInfo> ParseTables(XElement report)
+    private List<TableInfo> ParseTables(XElement report, bool reportUnbound = true)
     {
+        var declared = CommandParameterKinds(report);
+        // A load parses a report's tables more than once; the references a Command leaves unbound are logged once.
+        Action<string, string>? notBound = reportUnbound
+            ? (name, reason) => _logger.LogWarning("Report Command SQL is left as written; {{?{Parameter}}} cannot be bound: {Reason}", name, reason)
+            : null;
         return report.Descendants("Table")
             .Where(t => t.Parent?.Name.LocalName == "Tables")
             .Select(t => new TableInfo(
@@ -939,8 +944,8 @@ public partial class CrystalXmlReportLoader
                 Name: (string?)t.Attribute("Name") ?? "",
                 // Crystal "Command" tables (ClassName="CrystalReports.CommandTable") carry
                 // their SELECT in a child <Command> element. When present, the SQL builder
-                // wraps it as a derived subquery: FROM (<sql>) AS Alias.
-                CommandSql: (t.Element("Command")?.Value)?.Trim(),
+                // wraps it as a derived subquery: FROM (<sql>) AS Alias. Its {?Name} references are bound as @Name.
+                CommandSql: t.Element("Command")?.Value?.Trim() is { } command ? BindCommandParameters(command, name => declared.TryGetValue(name, out var kind) ? kind : null, notBound: notBound) : null,
                 QualifiedName: (string?)t.Attribute("QualifiedName")))
             .Where(t => !string.IsNullOrWhiteSpace(t.Name))
             .ToList();
@@ -1246,6 +1251,14 @@ public partial class CrystalXmlReportLoader
             formulaTexts.AddRange(container.Elements().Select(e => ((string?)e.Attribute("Text") ?? e.Value,
                 (string?)e.Attribute("Syntax") ?? syntax)));
         }
+
+        // A Command's SQL uses a parameter by naming it; the stored usage flag does not record that.
+        var commandParameters = CommandParameterKinds(report);
+        foreach (var command in report.Descendants("Table")
+            .Where(t => t.Parent?.Name.LocalName == "Tables" && !t.Ancestors("SubReports").Any()
+                && !string.IsNullOrWhiteSpace((string?)t.Attribute("Name")))
+            .Select(t => t.Element("Command")?.Value))
+            if (!string.IsNullOrWhiteSpace(command)) BindCommandParameters(command.Trim(), name => commandParameters.TryGetValue(name, out var kind) ? kind : null, names);
 
         foreach (var (text, syntax) in formulaTexts)
         {

@@ -99,6 +99,32 @@
                 <span class="fx-toolbar-btn-label fx-rpt-toolbar-label">Export</span>
             </SplitButtonControl>
 
+            @if (ShowPageOrientation)
+            {
+                @* Shows the page's orientation; a click turns the main report's pages, laid out again from the records it holds. *@
+                <ToolbarButtonControl Vertical="true" CssClass="fx-rpt-page-orientation" Disabled="@(!CanSetPageOrientation)"
+                    Title="@PageOrientationTitle" OnClick="ChromeOnTogglePageOrientation" SingleClickOnly="true"
+                    Tag="fx-rpt-page-orientation">
+                    @if (PageOrientation == ReportOrientation.Landscape)
+                    {
+                        <svg class="fx-rpt-orientation-icon" viewBox="0 0 24 18" fill="none" aria-hidden="true" data-orientation="Landscape">
+                            <path d="M2.5 2.5H17.5L21.5 6.5V15.5H2.5Z" fill="#fff" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                            <path d="M17.5 2.5V6.5H21.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                            <path d="M5.5 9H14.5M5.5 12H18.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg class="fx-rpt-orientation-icon" viewBox="0 0 24 18" fill="none" aria-hidden="true" data-orientation="Portrait">
+                            <path d="M6.5 1H14.5L18 4.5V17H6.5Z" fill="#fff" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                            <path d="M14.5 1V4.5H18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                            <path d="M9 8H14M9 11H15.5M9 14H15.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+                        </svg>
+                    }
+                    <span class="fx-toolbar-btn-label fx-rpt-toolbar-label fx-rpt-orientation-label">@PageOrientationValue</span>
+                </ToolbarButtonControl>
+            }
+
             <ToolbarSeparatorControl />
 
             <ToolbarButtonControl Vertical="true" Title="Refresh" OnClick="ChromeOnRefresh">
@@ -1433,7 +1459,7 @@ else
                 Logger.LogInformation("Native report paginated: {Title} ({Pages} pages, {Diagnostics} diagnostics, {ElapsedMs} ms total)",
                     definition.Title, result.Snapshots.Count, result.Diagnostics.Count, started.ElapsedMilliseconds);
                 Tabs.Add(new ReportTab { Title = "Main Report", Pages = result.Pages, PageSnapshots = result.Snapshots, Orientation = definition.Orientation, PositionedPage = layout.Document.Page,
-                    CreateDataExport = session.CreateDataExport, NativeSession = session, Tree = result.Tree,
+                    CreateDataExport = session.CreateDataExport, NativeSession = session, Tree = result.Tree, SourceDefinition = definition,
                     IsPaginationComplete = result.IsComplete, PageEstimator = estimator, EstimatedPageCount = estimatedPages,
                     RuntimeDiagnostics = definition.RuntimeDiagnostics.Concat(result.Diagnostics).Distinct().ToList() });
                 _lastParameters = CopyParameterValues(sqlParams);
@@ -1873,15 +1899,22 @@ else
     }
 
     // The normal PDF action retains legacy font sizing; Designer sizing is an explicit export.
-    private IList<SplitButtonItem> ExportItems =>
-    [
-        new("Print / Save as PDF", "bi bi-printer", "Print"),
-        new("PDF report (.pdf)", "bi bi-filetype-pdf", "Pdf"),
-        new("PDF report (Designer fonts)", "bi bi-filetype-pdf", "PdfDesigner"),
-        new("HTML report", "bi bi-filetype-html", "Html"),
-        new("Excel data (.xlsx)", "bi bi-file-earmark-spreadsheet", "Xlsx", ActiveTab?.CreateDataExport is null),
-        new("CSV data", "bi bi-filetype-csv", "Csv", ActiveTab?.CreateDataExport is null)
-    ];
+    private IList<SplitButtonItem> ExportItems
+    {
+        get
+        {
+            var items = new List<SplitButtonItem>
+            {
+                new("Print / Save as PDF", "bi bi-printer", "Print"),
+                new("PDF report (.pdf)", "bi bi-filetype-pdf", "Pdf"),
+                new("PDF report (Designer fonts)", "bi bi-filetype-pdf", "PdfDesigner"),
+                new("HTML report", "bi bi-filetype-html", "Html"),
+                new("Excel (.xlsx)", "bi bi-file-earmark-spreadsheet", "Xlsx", ActiveTab?.CreateDataExport is null),
+                new("CSV data", "bi bi-filetype-csv", "Csv", ActiveTab?.CreateDataExport is null)
+            };
+            return items;
+        }
+    }
     // Keep the tree mounted as a tab paginates. Separate tabs may reuse the same anchor IDs.
     private readonly ConditionalWeakTable<ReportTab, ReportGroupTreeState> _groupTreeViews = new();
     private sealed class ReportGroupTreeState(List<FxGroupNode> groups)
@@ -1919,8 +1952,9 @@ else
         // So does a PDF export, which falls back to Print; a refresh meanwhile ends that fallback.
         var pressedActive = IsActiveWindow?.Invoke() ?? true;
         var pressedStops = _printStops;
-        if (!await EnsureNativePagesAsync(0)) return;
-        SetStatus(tab, $"Exporting as {format}...");
+        // Data exports read the complete selected source snapshot, independent of the preview's page count.
+        if (format is not ("Xlsx" or "Csv") && !await EnsureNativePagesAsync(0)) return;
+        SetStatus(tab, format == "Xlsx" ? "Exporting Excel..." : $"Exporting as {format}...");
         await InvokeAsync(StateHasChanged);
         try
         {
@@ -1936,7 +1970,7 @@ else
             using var reference = new DotNetStreamReference(stream);
             await module.InvokeVoidAsync("invoke", "download", null, new { name = result.FileName, type = result.ContentType, stream = reference }, null);
             RecordControlAction("Exported", format, result.FileName);
-            SetStatus(tab, $"Downloaded {result.FileName}.");
+            SetStatus(tab, $"Downloaded {result.FileName}.{(result.Note is { } note ? " " + note : "")}");
         }
         catch (NotSupportedException ex) when (string.Equals(format, "Pdf", StringComparison.OrdinalIgnoreCase))
         {

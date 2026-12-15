@@ -182,7 +182,11 @@ public sealed class GridExportTable
     public HashSet<int> HighlightColumnIndexes { get; } = new();
 }
 
-public sealed record GridExportResult(byte[] Bytes, string FileName, string ContentType);
+public sealed record GridExportResult(byte[] Bytes, string FileName, string ContentType)
+{
+    /// <summary>What the file leaves out, as a short sentence to show the user; null when it leaves nothing out.</summary>
+    public string? Note { get; init; }
+}
 
 public static class GridExporter
 {
@@ -283,9 +287,16 @@ public static class GridExporter
     internal static GridExportResult ExportXlsx(GridExportTable table, int rowCount, Func<int, GridExportRow> rowAt, string fileName) =>
         new(BuildXlsx(table, rowCount, rowAt), EnsureExtension(fileName, DefaultExtension(GridExportFormat.Xlsx)), XlsxMime);
 
+    internal static GridExportResult ExportXlsxWorkbook(IReadOnlyList<GridExportTable> tables, string fileName) =>
+        new(XlsxWriter.WriteWorkbook(tables.Select(table => XlsxSheetFor(table, table.Rows.Count, index => table.Rows[index])).ToArray()),
+            EnsureExtension(fileName, DefaultExtension(GridExportFormat.Xlsx)), XlsxMime);
+
     private static byte[] BuildXlsx(GridExportTable table) => BuildXlsx(table, table.Rows.Count, index => table.Rows[index]);
 
-    private static byte[] BuildXlsx(GridExportTable table, int rowCount, Func<int, GridExportRow> rowAt)
+    private static byte[] BuildXlsx(GridExportTable table, int rowCount, Func<int, GridExportRow> rowAt) =>
+        XlsxWriter.Write(XlsxSheetFor(table, rowCount, rowAt));
+
+    internal static XlsxSheet XlsxSheetFor(GridExportTable table, int rowCount, Func<int, GridExportRow> rowAt)
     {
         // Forwarded to FlexCore's native XlsxWriter. Same visual result as the
         // previous ClosedXML implementation — bold shaded header, thin cell
@@ -307,7 +318,7 @@ public static class GridExporter
                 sheet.ColumnWidths[colIndex] = ConvertPixelsToExcelColumnWidth(width);
         }
 
-        return XlsxWriter.Write(sheet);
+        return sheet;
     }
 
     /// <summary>The table's XLSX cells, built one row at a time into one reused row.</summary>
@@ -448,7 +459,7 @@ public static class GridExporter
         return Math.Clamp(excelWidth, 4, 80);
     }
 
-    private static string? ResolveXlsxNumberFormat(string? dotNetFormat, object? value)
+    internal static string? ResolveXlsxNumberFormat(string? dotNetFormat, object? value)
     {
         if (string.IsNullOrWhiteSpace(dotNetFormat))
             return null;

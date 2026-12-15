@@ -1716,6 +1716,11 @@
     contain: inline-size;
 }
 
+/* BestFitOnLoad: laid out and measured, but not painted until the opening fit has sized the columns. */
+.fx-grid.fx-grid-fitting {
+    visibility: hidden;
+}
+
 /* FitColumns default: the visible grid (header, rows, scrollbar) hugs the sum of
    its columns — the vertical scrollbar sits right next to the last column instead
    of at the far edge of the pane. The host keeps filling the pane so ancestors

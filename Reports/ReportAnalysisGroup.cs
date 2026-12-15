@@ -59,25 +59,30 @@ internal sealed class ReportAnalysisGrouping
     private readonly Dictionary<Dictionary<string, object>, Dictionary<string, PivotGroupValue>> _keys = new(ReferenceEqualityComparer.Instance);
     internal List<Dictionary<string, object>> Rows { get; } = [];
     private readonly IReadOnlyDictionary<string, int> _groupKinds;
+    private readonly Dictionary<string, Dictionary<string, string>>? _nativeTextGroups;
 
     internal ReportAnalysisGrouping(ReportAnalysisDefinition definition, IEnumerable<Dictionary<string, object>> rows)
     {
         _groupKinds = definition.GroupKinds;
+        if (definition.NativeCrossTab is not null) _nativeTextGroups = new(StringComparer.OrdinalIgnoreCase);
         var rules = definition.Groups.Select(group => (Group: group,
             Formulas: group.SpecifiedGroups.Select(item => CrystalFormula.Compile(item.Expression)).ToArray(),
-            Original: new Dictionary<object, int>(), Name: group.NameSelector())).ToArray();
+            Original: new Dictionary<object, int>(), Name: group.NameSelector(), Names: new Dictionary<object, string>())).ToArray();
         foreach (var row in rows)
         {
             var keys = new Dictionary<string, PivotGroupValue>(StringComparer.OrdinalIgnoreCase);
             var discard = false;
-            foreach (var (group, formulas, original, name) in rules)
+            foreach (var (group, formulas, original, name, names) in rules)
             {
-                var raw = row.GetValueOrDefault(group.Field);
+                var raw = GroupValue(group.Field, row.GetValueOrDefault(group.Field));
                 var value = raw is null or DBNull ? "" : raw;
                 var label = value is DateTime date ? date.ToString("d", CultureInfo.CurrentCulture) : Convert.ToString(value, CultureInfo.CurrentCulture) ?? "";
                 if (name is not null)
                 {
-                    keys[group.Field] = new(value, name(row), 0, value);
+                    var caption = _nativeTextGroups is not null && value is string
+                        ? names.TryGetValue(value, out var saved) ? saved : names[value] = name(row)
+                        : name(row);
+                    keys[group.Field] = new(value, caption, 0, value);
                     continue;
                 }
                 if (group.OriginalOrder)
@@ -130,5 +135,18 @@ internal sealed class ReportAnalysisGrouping
     }
 
     internal object? Value(Dictionary<string, object> row, string field) => _keys[row].TryGetValue(field, out var key) ? key : row.GetValueOrDefault(field) is DateTime date
-            ? new PivotGroupValue(date, date.ToString(_groupKinds.GetValueOrDefault(field) == 7 ? "yyyy" : "d", CultureInfo.CurrentCulture), 0, date) : row.GetValueOrDefault(field);
+            ? new PivotGroupValue(date, date.ToString(_groupKinds.GetValueOrDefault(field) == 7 ? "yyyy" : "d", CultureInfo.CurrentCulture), 0, date)
+            : GroupValue(field, row.GetValueOrDefault(field));
+
+    private object? GroupValue(string field, object? value)
+    {
+        if (_nativeTextGroups is null || value is not string text) return value;
+        if (!_nativeTextGroups.TryGetValue(field, out var groups))
+            _nativeTextGroups[field] = groups = new(StringComparer.InvariantCultureIgnoreCase);
+        // Crystal ignores trailing whitespace and case when grouping text. Retain the
+        // first caption and the original records, including their formula/measure inputs.
+        var identity = text.TrimEnd();
+        if (!groups.TryGetValue(identity, out var representative)) groups[identity] = representative = text;
+        return representative;
+    }
 }

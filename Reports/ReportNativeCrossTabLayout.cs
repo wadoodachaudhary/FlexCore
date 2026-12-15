@@ -43,6 +43,9 @@ public sealed record ReportNativeCrossTabLayout(int RowWidth, int ValueWidth, in
     /// <summary>Every saved cell format: the cell templates, the subtotal captions and the summary labels.</summary>
     internal IEnumerable<ReportNativeCrossTabCellStyle> CellFormats => Templates.Select(template => template.Style)
         .Concat(ColumnSubtotalCaptions.Select(caption => caption.Style)).Concat(SummaryLabels.Select(label => label.Style));
+    internal bool HasUnsupportedTextRotation => CellFormats.Concat(new[] { RowStyle, ColumnStyle, ValueStyle, RowTotalStyle,
+        ColumnTotalStyle, GrandTotalStyle, RowTotalLabelStyle, ColumnTotalLabelStyle, ParentHeaderStyle }
+        .OfType<ReportNativeCrossTabCellStyle>()).Any(style => style.TextRotation is not (0 or 90 or 270));
     public int LeftInset => Appearance is { } a ? (int)Math.Ceiling(Math.Max(0, a.Stroke(4).Width) * 20) : 0;
     public ReportNativeCrossTabCellStyle? StyleFor(bool header, bool rowHeader, bool totalRow, bool totalColumn) => header
         ? totalColumn ? ColumnTotalLabelStyle ?? ColumnStyle : ColumnStyle
@@ -114,16 +117,18 @@ public sealed record ReportNativeCrossTabCellStyle(string FontFamily, decimal Fo
     public bool Suppressed { get; init; }
     public int TextInsetTwips { get; init; }
     public int ClipWidthTwips { get; init; }
+    public int TextRotation { get; init; }
     internal XElement ToXml(string name) => new(name, new XAttribute("Font", FontFamily), new XAttribute("Size", FontSize),
         new XAttribute("Bold", Bold), new XAttribute("Italic", Italic), new XAttribute("Underline", Underline),
         new XAttribute("Color", Color), new XAttribute("Background", Background), new XAttribute("Alignment", Alignment),
-        new XAttribute("TextInsetTwips", TextInsetTwips), new XAttribute("Suppressed", Suppressed), new XAttribute("ClipWidthTwips", ClipWidthTwips), Conditions.Select(condition => condition.ToXml()));
+        new XAttribute("TextInsetTwips", TextInsetTwips), new XAttribute("Suppressed", Suppressed), new XAttribute("ClipWidthTwips", ClipWidthTwips),
+        TextRotation == 0 ? null : new XAttribute("TextRotation", TextRotation), Conditions.Select(condition => condition.ToXml()));
     internal static ReportNativeCrossTabCellStyle? Read(XElement? xml) => xml is null ? null : new((string?)xml.Attribute("Font") ?? "Arial",
         (decimal?)xml.Attribute("Size") ?? 10, (bool?)xml.Attribute("Bold") ?? false, (bool?)xml.Attribute("Italic") ?? false,
         (bool?)xml.Attribute("Underline") ?? false, ReportValueFormatting.CssColor((string?)xml.Attribute("Color")),
         ReportValueFormatting.CssColor((string?)xml.Attribute("Background")), (string?)xml.Attribute("Alignment") is "center" ? "center" : (string?)xml.Attribute("Alignment") is "right" ? "right" : "left")
         { Suppressed = (bool?)xml.Attribute("Suppressed") ?? false, TextInsetTwips = (int?)xml.Attribute("TextInsetTwips") ?? 0, ClipWidthTwips = (int?)xml.Attribute("ClipWidthTwips") ?? 0,
-            Conditions = xml.Elements("Condition").Select(ReportCrossTabCondition.Read).ToArray() };
+            TextRotation = (int?)xml.Attribute("TextRotation") ?? 0, Conditions = xml.Elements("Condition").Select(ReportCrossTabCondition.Read).ToArray() };
     internal string Css => ReportObjectRenderer.FontStyle(FontFamily, FontSize, Bold, Italic, Underline, Color)
         + $"background:{ReportValueFormatting.CssColor(Background)};text-align:{Alignment};";
 }

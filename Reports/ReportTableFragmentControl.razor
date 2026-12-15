@@ -6,19 +6,21 @@
         @foreach (var column in Fragment.Columns) { <col style="@($"width:{ReportObjectRenderer.Number(column.WidthTwips * 100d / Fragment.Columns.Sum(c => c.WidthTwips))}%;")" /> }
     </colgroup>
     <tbody>
-        <tr style="@($"height:{Px(Math.Max(1, Fragment.HeightTwips - (Fragment.NativeCrossTab is null ? 30 : 0)))}px;")">
+        <tr style="@(FixedNativeCells ? null : $"height:{Px(Math.Max(1, Fragment.HeightTwips - (Fragment.NativeCrossTab is null ? 30 : 0)))}px;")">
             @if (Fragment.LayoutCells is { } layout)
             {
                 @foreach (var cell in layout)
                 {
-                    <td colspan="@cell.ColumnSpan" data-cell-row="@cell.SourceRow" data-cell-column="@cell.SourceColumn"
-                        style="@(StyleFor(cell.Column) + (cell.First ? "" : "border-top:0;") + (cell.Last ? "" : "border-bottom:0;") + (cell.Nested is null ? "" : "padding:0;"))">
-                        @if (cell.Nested is { } nested)
-                        {
-                            <ReportTableFragmentControl Fragment="@(nested with { RegionId = Fragment.RegionId + $"/r{cell.SourceRow}c{cell.SourceColumn}", HeightTwips = Math.Max(1, Fragment.HeightTwips - 30) })" Title="Title" />
-                        }
-                        else { @cell.Text }
-                    </td>
+                    @if (Fragment.IsHeader || Fragment.Columns[cell.Column].IsRowHeader)
+                    {
+                        <th scope="@(Fragment.IsHeader ? "col" : "row")" colspan="@cell.ColumnSpan" data-cell-row="@cell.SourceRow" data-cell-column="@cell.SourceColumn"
+                            style="@LayoutStyle(cell)">@LayoutContent(cell)</th>
+                    }
+                    else
+                    {
+                        <td colspan="@cell.ColumnSpan" data-cell-row="@cell.SourceRow" data-cell-column="@cell.SourceColumn"
+                            style="@LayoutStyle(cell)">@LayoutContent(cell)</td>
+                    }
                 }
             }
             else
@@ -28,19 +30,30 @@
                 var cell = index < Fragment.Cells.Count ? Fragment.Cells[index] : "";
                 @if (Fragment.IsHeader || Fragment.Columns[index].IsRowHeader)
                 {
-                    <th scope="@(Fragment.IsHeader ? "col" : "row")" style="@(StyleFor(index) + LabelFill(index))">@VisibleText(cell, index)</th>
+                    <th scope="@(Fragment.IsHeader ? "col" : "row")" style="@(StyleFor(index) + LabelFill(index))">
+                        @if (FixedNativeCells) { <span style="@NativeTextFrame(index)">@((MarkupString)NativeValue(cell, index))</span> }
+                        else { @VisibleText(cell, index) }
+                    </th>
                 }
                 else if (Fragment.StackFills?.ElementAtOrDefault(index) is { Count: > 0 } fills)
                 {
                     <td style="@(StyleFor(index) + $"background:{ReportObjectRenderer.Color(Fragment.NativeCrossTab?.Appearance?.StackBackground(Fragment.IsGrandTotalRow, Fragment.Columns[index].IsGrandTotal))};")">
-                        @{ var lines = cell.ReplaceLineEndings("\n").Split('\n'); }
-                        @for (var m=0;m<lines.Length;m++)
-                        {
-                            <div style="@($"background:{ReportObjectRenderer.Color(fills.ElementAtOrDefault(m))};")">@lines[m]</div>
-                        }
+                        <div style="@(FixedNativeCells ? NativeTextFrame(index) : null)">
+                            @{ var lines = cell.ReplaceLineEndings("\n").Split('\n'); }
+                            @for (var m=0;m<lines.Length;m++)
+                            {
+                                <div style="@($"background:{ReportObjectRenderer.Color(fills.ElementAtOrDefault(m))};")">@lines[m]</div>
+                            }
+                        </div>
                     </td>
                 }
-                else { <td style="@StyleFor(index)">@VisibleText(cell, index)</td> }
+                else
+                {
+                    <td style="@StyleFor(index)">
+                        @if (FixedNativeCells) { <span style="@NativeTextFrame(index)">@((MarkupString)NativeValue(cell, index))</span> }
+                        else { @VisibleText(cell, index) }
+                    </td>
+                }
             }
             }
         </tr>
@@ -50,27 +63,71 @@
 @code {
     [Parameter, EditorRequired] public ReportTableFragment Fragment { get; set; } = default!;
     [Parameter] public string Title { get; set; } = "";
-    private string VisibleText(string text, int index)
+    private bool FixedNativeCells => Fragment.NativeCrossTab is { } native && (native.Templates.Count > 0
+        || Enumerable.Range(0, Fragment.Columns.Count).Any(index => CellFormat(index)?.TextRotation is 90 or 270));
+    private string LayoutStyle(ReportTableCellFragment cell) => StyleFor(cell.Column, cell.ColumnSpan) + LabelFill(cell.Column)
+        + (cell.First ? "" : "border-top:0;") + (cell.Last ? "" : "border-bottom:0;") + (cell.Nested is null ? "" : "padding:0;");
+    private RenderFragment LayoutContent(ReportTableCellFragment cell) => @<text>
+        @if (cell.Nested is { } nested)
+        {
+            <ReportTableFragmentControl Fragment="@(nested with { RegionId = Fragment.RegionId + $"/r{cell.SourceRow}c{cell.SourceColumn}", HeightTwips = Math.Max(1, Fragment.HeightTwips - 30) })" Title="Title" />
+        }
+        else if (FixedNativeCells) { <span style="@NativeTextFrame(cell.Column)">@((MarkupString)NativeValue(cell.Text, cell.Column, cell.ColumnSpan))</span> }
+        else { @VisibleText(cell.Text, cell.Column, cell.ColumnSpan) }
+    </text>;
+    private int CellWidth(int index, int span) => Fragment.Columns.Skip(index).Take(span).Sum(column => column.WidthTwips);
+    private string NativeValue(string text, int index, int span = 1)
+    {
+        if (Fragment.IsHeader) return ReportObjectRenderer.Encode(text);
+        var style = CellFormat(index);
+        var width = CellWidth(index, span);
+        if (Fragment.Columns[index].IsRowHeader)
+        {
+            text = VisibleText(text, index, span);
+            if (style?.ClipWidthTwips is > 0) width = Math.Min(width, style.ClipWidthTwips);
+            return string.Join("\n", text.ReplaceLineEndings("\n").Split('\n').Select(line =>
+                ReportNativeCrossTabText.PreviewValue(line, style, width - 2 * Fragment.NativeCrossTab!.PaddingX)));
+        }
+        return ReportNativeCrossTabText.PreviewValue(text, style, width - 2 * Fragment.NativeCrossTab!.PaddingX);
+    }
+    private ReportNativeCrossTabCellStyle? CellFormat(int index) => Fragment.CellStyles?.ElementAtOrDefault(index)
+        ?? Fragment.NativeCrossTab?.StyleFor(Fragment.IsHeader, Fragment.Columns[index].IsRowHeader, Fragment.IsTotal, Fragment.Columns[index].IsGrandTotal);
+    // Text must not enlarge a saved cell: table layout otherwise adds the font's
+    // minimum line box and collapsed borders beyond the positioned row's clip.
+    private string NativeTextFrame(int index)
+    {
+        var native = Fragment.NativeCrossTab!;
+        var style = CellFormat(index);
+        var rotation = style?.TextRotation ?? 0;
+        return "position:absolute;inset:0;display:block;box-sizing:border-box;overflow:hidden;"
+            + $"padding:{Px(native.PaddingY)}px {Px(native.PaddingX)}px;"
+            + (rotation is 90 or 270 ? $"writing-mode:{(rotation == 90 ? "sideways-lr" : "sideways-rl")};white-space:pre-wrap;overflow-wrap:normal;" : "")
+            + (style?.TextInsetTwips is > 0 ? $"padding-inline-start:{Px((rotation is 90 or 270 ? native.PaddingY : native.PaddingX) + style.TextInsetTwips)}px;" : "");
+    }
+    private string VisibleText(string text, int index, int span = 1)
     {
         if (Fragment.NativeCrossTab is not { Templates.Count: > 0 } native || Fragment.IsHeader || !Fragment.Columns[index].IsRowHeader) return text;
         var style = Fragment.CellStyles?.ElementAtOrDefault(index) ?? native.RowStyle;
-        return string.Join("\n", text.ReplaceLineEndings("\n").Split('\n').Select(line => ReportNativeCrossTabText.ClipRowLabel(line, style, Fragment.Columns[index].WidthTwips, native.PaddingX)));
+        if (style?.TextRotation is 90 or 270) return text;
+        return string.Join("\n", text.ReplaceLineEndings("\n").Split('\n').Select(line => ReportNativeCrossTabText.ClipRowLabel(line, style, CellWidth(index, span), native.PaddingX)));
     }
     // A stacked grid's row label carries the background its conditions decided (ReportTabularData.CreateStackedCrossTab).
     private string LabelFill(int index) => !Fragment.IsHeader && Fragment.StackFills?.ElementAtOrDefault(index) is { Count: > 0 } fills
         ? $"background:{ReportObjectRenderer.Color(fills[0])};" : "";
-    private string StyleFor(int index)
+    private string StyleFor(int index, int span = 1)
     {
         if (Fragment.NativeCrossTab is not { } native) return CellStyle;
         var rowHeader = Fragment.Columns[index].IsRowHeader;
         var lineCount = native.StackedLines && index < Fragment.Cells.Count ? Fragment.Cells[index].Replace("\r\n", "\n").Split('\n').Length : 1;
         if (Fragment.Row == -2) lineCount = Math.Max(1, Fragment.LayoutCells?.FirstOrDefault(c => c.Column == index)?.Text.Split('\n').Length ?? 1);
-        var style = Fragment.CellStyles?.ElementAtOrDefault(index) ?? native.StyleFor(Fragment.IsHeader, rowHeader, Fragment.IsTotal, Fragment.Columns[index].IsGrandTotal);
-        var nativeLeading = native.Templates.Count > 0 && (native.ParentHeaderHeight == 0 || native.SummaryHeaderHeight > 0) && style is not null
+        var style = CellFormat(index);
+        var nativeLeading = style is not null && (native.Templates.Count > 0 && (native.ParentHeaderHeight == 0 || native.SummaryHeaderHeight > 0)
+            || style.TextRotation is 90 or 270)
             ? "vertical-align:top;line-height:" + HtmlLineHeight(style) + ";" : "";
-        return NativeCellStyle(index) + (style?.Css ?? $"font-weight:{(!Fragment.IsHeader && !rowHeader && native.ValueBold ? "bold" : "normal")};text-align:{(!Fragment.IsHeader && !rowHeader ? "right" : "left")};")
+        return NativeCellStyle(index, span) + (style?.Css ?? $"font-weight:{(!Fragment.IsHeader && !rowHeader && native.ValueBold ? "bold" : "normal")};text-align:{(!Fragment.IsHeader && !rowHeader ? "right" : "left")};")
             + (Fragment.IsHeader && rowHeader ? "background:transparent;" : "")
-            + $"line-height:{Px(Math.Max(1, (Fragment.HeightTwips - 2 * native.PaddingY) / lineCount - 15))}px;padding:{Px(native.PaddingY)}px {Px(native.PaddingX)}px;" + nativeLeading + (style?.TextInsetTwips is > 0 ? $"padding-left:{Px(native.PaddingX + style.TextInsetTwips)}px;" : "");
+            + $"line-height:{Px(Math.Max(1, (Fragment.HeightTwips - 2 * native.PaddingY) / lineCount - 15))}px;padding:{Px(native.PaddingY)}px {Px(native.PaddingX)}px;" + nativeLeading
+            + (FixedNativeCells ? "position:relative;padding:0;" : style?.TextInsetTwips is > 0 ? $"padding-left:{Px(native.PaddingX + style.TextInsetTwips)}px;" : "");
     }
     // HTML can render an installed browser face even when native PDF cannot embed it.
     private static string HtmlLineHeight(ReportNativeCrossTabCellStyle style)
@@ -78,15 +135,15 @@
         try { return ReportObjectRenderer.Number(ReportNativeCrossTabText.LineHeight(style)) + "pt"; }
         catch (NotSupportedException) { return "normal"; }
     }
-    private string NativeCellStyle(int index)
+    private string NativeCellStyle(int index, int span)
     {
         if (Fragment.NativeCrossTab?.Appearance is not { } a) return CellStyle;
         var rowHeader = Fragment.Columns[index].IsRowHeader;
         var labelCount = Fragment.Columns.TakeWhile(column => column.IsRowHeader).Count();
         var native = Fragment.NativeCrossTab;
-        var edges = a.Edges(Fragment.IsHeader, rowHeader, index == Fragment.Columns.Count - 1, Fragment.Row == 0,
+        var edges = a.Edges(Fragment.IsHeader, rowHeader, index + span == Fragment.Columns.Count, Fragment.Row == 0,
             Fragment.IsGrandTotalRow, Fragment.Columns[index].IsGrandTotal, native.RowTotalsBefore, native.ColumnTotalsBefore,
-            Fragment.IsLastRow, index == 0, index == labelCount - 1, index == labelCount);
+            Fragment.IsLastRow, index == 0, index + span == labelCount, index == labelCount);
         string Border(string side, int line)
         {
             var stroke = line < 0 ? (-1d, "#000000") : a.Stroke(line);

@@ -19,13 +19,24 @@
                     }
                     @if (ShowSearch)
                     {
+                        @* The browser owns the typed text: no render writes text back into the box, so nothing
+                           typed is lost while a search is on its way. The search applies as the user types
+                           (after a pause) or, with SearchAsYouType off, on Enter, Tab or leaving the box,
+                           with nothing sent per key. *@
                         <span class="fx-sqltable-search">
-                            <SearchBoxControl @key="_resultVersion"
-                                              Value="@_search"
-                                              OnSearch="OnSearchAsync"
-                                              Placeholder="Search"
-                                              DebounceDelayMs="300"
-                                              Tag="fx-sqltable-search" />
+                            <TextBoxControl @key="(_resultVersion, _searchBoxGeneration, SearchAsYouType)"
+                                            Placeholder="Search"
+                                            Value="@_search"
+                                            TypingBehavior="@SearchBoxTypingBehavior"
+                                            Uncontrolled="@SearchAsYouType"
+                                            ReseedOnOutsideChange="false"
+                                            TypingKeysStayLocal="@SearchAsYouType"
+                                            KeepNativeTab="true"
+                                            InputValueChanged="@SearchBoxTyped"
+                                            ValueChanged="@SearchBoxCommitted"
+                                            OnBlur="@SearchBoxLeft"
+                                            OnKeyDown="@SearchBoxKeyDown"
+                                            Tag="fx-sqltable-search" />
                         </span>
                     }
                     <span class="fx-sqltable-count" role="status">@CountText</span>

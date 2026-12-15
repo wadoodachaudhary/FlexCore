@@ -362,7 +362,7 @@ public sealed partial class ReportLayoutSession
             HeightTwips = source.HeightTwips, IsSuppressed = source.IsSuppressed, HideForDrillDown = source.HideForDrillDown,
             PrintAtBottomOfPage = source.PrintAtBottomOfPage, SuppressIfBlank = source.SuppressIfBlank, UnderlayFollowingSections = source.UnderlayFollowingSections,
             RelativePositions = source.RelativePositions, NewPageBefore = source.NewPageBefore, NewPageAfter = source.NewPageAfter,
-            ResetPageNumberAfter = source.ResetPageNumberAfter,
+            ResetPageNumberAfter = source.ResetPageNumberAfter, RuntimeArea = source.RuntimeArea,
             KeepTogether = source.KeepTogether, BackgroundColor = source.BackgroundColor, Elements = source.Elements
         };
     // `only` evaluates that one conditional property and leaves the suppression state alone; `skip` leaves one property as the source has it.
@@ -378,6 +378,7 @@ public sealed partial class ReportLayoutSession
             if (source.IsSuppressed == (stored.Area || stored.Section) && source.HideForDrillDown == (stored.AreaHidden || stored.SectionHidden)) return source;
         }
         var section = CopySection(source);
+        section.RuntimeArea ??= _layout.Areas.GetValueOrDefault(source.Id);
         var states = pageOnly ? _suppression.GetValueOrDefault((source.Id, row)) :
             (Area: !PageSuppresses(_layout.AreaConditions, source.Id) && !MutableCondition(_layout.AreaConditions, source.Id, "EnableSuppress") && _layout.Areas.GetValueOrDefault(source.Id)?.Suppressed == true,
                 Section: !PageSuppresses(_layout.SectionConditions, source.Id) && !MutableCondition(_layout.SectionConditions, source.Id, "EnableSuppress") && source.IsSuppressed,
@@ -398,8 +399,14 @@ public sealed partial class ReportLayoutSession
             {
                 case "enablesuppress": if (entry.Area) states.Area = CrystalFormula.Boolean(value); else states.Section = CrystalFormula.Boolean(value); break;
                 case "enablehidefordrilldown": if (entry.Area) states.AreaHidden = CrystalFormula.Boolean(value); else states.SectionHidden = CrystalFormula.Boolean(value); break;
-                case "enablenewpagebefore": section.NewPageBefore = CrystalFormula.Boolean(value); break;
-                case "enablenewpageafter": section.NewPageAfter = CrystalFormula.Boolean(value); break;
+                case "enablenewpagebefore":
+                    if (entry.Area && section.RuntimeArea is { } beforeArea) section.RuntimeArea = beforeArea with { NewPageBefore = CrystalFormula.Boolean(value) };
+                    else section.NewPageBefore = CrystalFormula.Boolean(value);
+                    break;
+                case "enablenewpageafter":
+                    if (entry.Area && section.RuntimeArea is { } afterArea) section.RuntimeArea = afterArea with { NewPageAfter = CrystalFormula.Boolean(value) };
+                    else section.NewPageAfter = CrystalFormula.Boolean(value);
+                    break;
                 case "enableresetpagenumberafter": section.ResetPageNumberAfter = CrystalFormula.Boolean(value); break;
                 case "enablekeeptogether": section.KeepTogether = CrystalFormula.Boolean(value); break;
                 case "enablesuppressifblank": section.SuppressIfBlank = CrystalFormula.Boolean(value); break;
@@ -413,6 +420,7 @@ public sealed partial class ReportLayoutSession
         {
             section.IsSuppressed = states.Area || states.Section;
             section.HideForDrillDown = states.AreaHidden || states.SectionHidden;
+            if (section.RuntimeArea is { } area) section.RuntimeArea = area with { Suppressed = states.Area, Hidden = states.AreaHidden };
             if (!pageOnly) _suppression[(source.Id, row)] = states;
         }
         return section;

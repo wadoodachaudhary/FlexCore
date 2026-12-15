@@ -160,8 +160,26 @@
 }
 
 /* The toolbar and the tab strip keep their height; only the body gives way when a tab's content is tall. */
-.fx-tel-shell > ::deep .fx-tel-toolbar,
-.fx-tel-shell > ::deep .fx-tel-tabstrip {
+.fx-tel-shell > ::deep .fx-tel-toolbar {
+    flex: 0 0 auto;
+}
+
+/* Section switch and that section's tabs on one row. */
+.fx-tel-tabrow {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex: 0 0 auto;
+    background: var(--fx-tel-surface-alt);
+}
+
+.fx-tel-tabrow > ::deep .fx-tel-tabstrip {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.fx-tel-section-item {
+    padding: 0 0 3px 8px;
     flex: 0 0 auto;
 }
 
@@ -170,7 +188,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 8px;
+    padding: 4px 6px;
     overflow: hidden;
 }
 
@@ -244,6 +262,12 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 3px;
+}
+
+/* A pill is as wide as its caption: the button's own minimum width made the range pills fill a row. */
+.fx-tel-shell ::deep .fx-tel-pill {
+    min-width: 0;
+    white-space: nowrap;
 }
 
 /* VB Classic 3D Raised / Sunken Buttons */

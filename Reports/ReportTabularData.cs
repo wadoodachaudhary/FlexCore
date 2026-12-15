@@ -55,7 +55,8 @@ public sealed partial record ReportTabularData(IReadOnlyList<ReportTabularColumn
         if (definition.NativeCrossTab is { ColumnSumFormat.Length: > 0 } grid)
         {
             var field = definition.ColumnFields.Single();
-            var columnGroups = snapshot.Rows.GroupBy(record => record[field]).OrderBy(group => group.Key).ToList();
+            var columnGrouping = new ReportAnalysisGrouping(definition, snapshot.Rows.Select(row => new Dictionary<string, object>(row, StringComparer.OrdinalIgnoreCase)));
+            var columnGroups = columnGrouping.Rows.GroupBy(record => columnGrouping.Value(record, field)).OrderBy(group => group.Key).ToList();
             if (definition.DescendingFields.Contains(field, StringComparer.OrdinalIgnoreCase)) columnGroups.Reverse();
             var headings = new List<ReportTabularColumn>();
             var values = new List<string[]>();
@@ -83,13 +84,15 @@ public sealed partial record ReportTabularData(IReadOnlyList<ReportTabularColumn
                 Summary(records, measure, index < formats.Length ? formats[index] : formats[^1])).ToArray();
             foreach (var group in columnGroups)
             {
-                headings.Add(new(Format(group.Key, group.Key is DateTime ? definition.GroupKinds.GetValueOrDefault(field) == 4 ? "M/yyyy" : "d" : ""), definition.ValueColumnWidthTwips));
+                var named = definition.Groups.Any(rule => rule.Field.Equals(field, StringComparison.OrdinalIgnoreCase) && rule.NameFormula is not null);
+                var heading = !named && group.Key is PivotGroupValue { Identity: DateTime date } ? date : group.Key;
+                headings.Add(new(Format(heading, heading is DateTime ? definition.GroupKinds.GetValueOrDefault(field) == 4 ? "M/yyyy" : "d" : ""), definition.ValueColumnWidthTwips));
                 values.Add(Stack(group, columnFormats));
             }
             if (!grid.SuppressRowGrandTotals)
             {
                 headings.Add(new(grid.Appearance!.ColumnTotalCaption, grid.TotalWidth, false, true));
-                values.Add(Stack(snapshot.Rows, totalFormats));
+                values.Add(Stack(columnGrouping.Rows, totalFormats));
             }
             if (grid.Templates.Count > 0)
             {

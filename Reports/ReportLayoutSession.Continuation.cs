@@ -64,7 +64,7 @@ public sealed partial class ReportLayoutSession
             NewPageBefore = band.Section.NewPageBefore, NewPageAfter = band.Section.NewPageAfter,
             PrintAtBottomOfPage = band.Section.PrintAtBottomOfPage, ResetPageNumberAfter = band.Section.ResetPageNumberAfter,
             RelativePositions = band.Section.RelativePositions, SuppressIfBlank = band.Section.SuppressIfBlank,
-            UnderlayFollowingSections = band.Section.UnderlayFollowingSections
+            UnderlayFollowingSections = band.Section.UnderlayFollowingSections, RuntimeArea = band.Section.RuntimeArea
         };
         return band with
         {
@@ -210,7 +210,7 @@ public sealed partial class ReportLayoutSession
             BackgroundColor = fresh.Section.BackgroundColor, KeepTogether = fresh.Section.KeepTogether, NewPageBefore = fresh.Section.NewPageBefore,
             NewPageAfter = fresh.Section.NewPageAfter, PrintAtBottomOfPage = fresh.Section.PrintAtBottomOfPage,
             ResetPageNumberAfter = fresh.Section.ResetPageNumberAfter, RelativePositions = fresh.Section.RelativePositions,
-            SuppressIfBlank = fresh.Section.SuppressIfBlank, UnderlayFollowingSections = fresh.Section.UnderlayFollowingSections
+            SuppressIfBlank = fresh.Section.SuppressIfBlank, UnderlayFollowingSections = fresh.Section.UnderlayFollowingSections, RuntimeArea = fresh.Section.RuntimeArea
         };
         var inlineSections = MergeSections();
         return fresh with

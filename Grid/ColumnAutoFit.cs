@@ -125,13 +125,18 @@ internal static class ColumnAutoFit
     /// <summary>The width the DATA columns can share: the scroll surface minus its non-data
     /// header cells (checkbox / selector / reorder) and the table's border overhead, all as
     /// rendered; 0 when the DOM is unavailable.</summary>
-    public static async Task<double> MeasureAvailableWidthAsync(IJSObjectReference? module, ElementReference host, ColumnAutoFitDomOptions dom)
+    /// <param name="gridWidthPx">When given, the width the data columns could share were the grid this wide
+    /// (borders, scrollbar and the non-data cells taken off as rendered) instead of as wide as it is.</param>
+    public static async Task<double> MeasureAvailableWidthAsync(IJSObjectReference? module, ElementReference host, ColumnAutoFitDomOptions dom,
+        double? gridWidthPx = null)
     {
         if (module == null)
             return 0;
         try
         {
-            return await module.InvokeAsync<double>(JsAvailableWidthFunction, host, dom.Scroller, dom.FieldAttribute);
+            return gridWidthPx is double width
+                ? await module.InvokeAsync<double>(JsAvailableWidthFunction, host, dom.Scroller, dom.FieldAttribute, width)
+                : await module.InvokeAsync<double>(JsAvailableWidthFunction, host, dom.Scroller, dom.FieldAttribute);
         }
         catch (Exception)
         {
@@ -198,6 +203,84 @@ internal static class ColumnAutoFit
             assigned += width;
             if (Math.Abs(target.CurrentWidth - width) >= 0.5)
                 changes.Add(new ColumnWidthChange(i, target.Field, target.CurrentWidth, width));
+        }
+        return changes;
+    }
+
+    /// <summary>Scale to a width: the columns keep their proportions and together take exactly
+    /// <paramref name="available"/>, growing or shrinking (a pane resized by the user's drag). A column
+    /// that does not take part in a fit (AllowAutoFit false: a tick box, an icon column) keeps its
+    /// width. Each scaled column stays within its bounds; the last scaled one takes the rounding
+    /// remainder. When the scaled columns cannot fit at their minimums they stay at them and the
+    /// grid scrolls.</summary>
+    /// <param name="basisWidths">The widths whose proportions are kept, one per target (the widths the
+    /// columns had before an earlier scale bent them at a bound); null keeps the present ones.</param>
+    public static List<ColumnWidthChange> ComputeScaleToWidth(
+        IReadOnlyList<ColumnAutoFitTarget> targets, double available,
+        double gridMin, double gridMax, double ceilingPx, IReadOnlyList<double>? basisWidths = null)
+    {
+        var changes = new List<ColumnWidthChange>();
+        if (targets.Count == 0 || !double.IsFinite(available) || available <= 0)
+            return changes;
+
+        double Basis(int i)
+        {
+            var width = basisWidths != null && i < basisWidths.Count && basisWidths[i] > 0 ? basisWidths[i] : targets[i].CurrentWidth;
+            return width > 0 ? width : FallbackWidthPx;
+        }
+
+        var pinned = 0d;
+        var scaled = new List<int>(targets.Count);
+        for (var i = 0; i < targets.Count; i++)
+        {
+            if (targets[i].AllowAutoFit) scaled.Add(i);
+            else pinned += targets[i].CurrentWidth > 0 ? targets[i].CurrentWidth : FallbackWidthPx;
+        }
+        if (scaled.Count == 0)
+            return changes;
+
+        // Share the room in proportion; a column its share would take past a bound is held at the bound and the
+        // rest share what is left, again in proportion, until every share is within its column's bounds.
+        var widths = new Dictionary<int, double>();
+        var free = new List<int>(scaled);
+        var room = Math.Max(0, available - pinned);
+        while (free.Count > 0)
+        {
+            var total = free.Sum(Basis);
+            var factor = total > 0 ? room / total : 0;
+            var held = new List<int>();
+            foreach (var i in free)
+            {
+                var (min, max) = ResolveBounds(targets[i].MinWidth, targets[i].MaxWidth, gridMin, gridMax, ceilingPx);
+                var share = Basis(i) * factor;
+                if (share < min) { widths[i] = min; held.Add(i); }
+                else if (share > max) { widths[i] = max; held.Add(i); }
+            }
+            if (held.Count == 0)
+            {
+                // Whole pixels: the last free column takes the rounding remainder.
+                var assigned = 0d;
+                for (var k = 0; k < free.Count; k++)
+                {
+                    var i = free[k];
+                    var width = k == free.Count - 1 ? Math.Round(room - assigned) : Math.Round(Basis(i) * factor);
+                    var (min, max) = ResolveBounds(targets[i].MinWidth, targets[i].MaxWidth, gridMin, gridMax, ceilingPx);
+                    widths[i] = Math.Clamp(width, min, Math.Max(min, max));
+                    assigned += widths[i];
+                }
+                break;
+            }
+            foreach (var i in held)
+            {
+                room = Math.Max(0, room - widths[i]);
+                free.Remove(i);
+            }
+        }
+
+        foreach (var i in scaled)
+        {
+            if (Math.Abs(targets[i].CurrentWidth - widths[i]) >= 0.5)
+                changes.Add(new ColumnWidthChange(i, targets[i].Field, targets[i].CurrentWidth, widths[i]));
         }
         return changes;
     }

@@ -107,7 +107,7 @@ public partial class CrystalXmlReportLoader
         }
         report = new XElement(report);
         report.Elements("SubReports").Remove();
-        var tables = ParseTables(report);
+        var tables = ParseTables(report, reportUnbound: false);
         var layout = definition.PositionedLayout!;
         // Linked SDK exports can list fields belonging to the parent report.
         // Only project columns owned by this query's tables.

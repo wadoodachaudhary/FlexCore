@@ -751,7 +751,7 @@ internal static class ReportPdfExport
     private enum NativeClip { None, Break, Paint }
 
     private static double Text(NativePdfPage page, IReadOnlyList<Run> runs, double x, double y, double width, double height,
-        string alignment, bool wrap, int maxLines = 0, double lineHeight = 1.15, IReadOnlyList<ReportTextLine>? measuredLines = null, bool breakLongWords = true, double nativeClipWidth = 0, NativeClip clip = NativeClip.None, IReadOnlyList<TextLine>? prepared = null, bool anchorRight = false)
+        string alignment, bool wrap, int maxLines = 0, double lineHeight = 1.15, IReadOnlyList<ReportTextLine>? measuredLines = null, bool breakLongWords = true, double nativeClipWidth = 0, NativeClip clip = NativeClip.None, IReadOnlyList<TextLine>? prepared = null, bool anchorRight = false, bool preserveHardBreaks = false)
     {
         if (clip == NativeClip.None && nativeClipWidth > 0) clip = NativeClip.Break;
         if (width <= 0 || height <= 0) return 0;
@@ -759,7 +759,7 @@ internal static class ReportPdfExport
             : Lines(runs, width, false, lineHeight));
         // Crystal draws a fixed single-line field's value as one line: the paragraphs after its first line break are
         // neither painted nor exported.
-        if (!wrap && lines.Count > 1 && runs.Count > 0 && runs[0].Ink.Native) lines = lines.Take(1).ToList();
+        if (!wrap && !preserveHardBreaks && lines.Count > 1 && runs.Count > 0 && runs[0].Ink.Native) lines = lines.Take(1).ToList();
         page.Save(); page.Clip(x, y, nativeClipWidth > 0 ? nativeClipWidth : width, height);
         var at = y;
         foreach (var line in lines.Take(maxLines > 0 ? maxLines : int.MaxValue))
@@ -927,9 +927,24 @@ internal static class ReportPdfExport
                 var py = native?.PaddingY / 20d ?? Math.Max(1.5, (h - ink.Size * 1.4) / 2);
                 var cellSize = native?.Appearance is { } a
                     ? table.IsTotal && rowHeader ? (double)a.RowTotalFontSize : table.IsHeader && table.Columns[cell.Column].IsGrandTotal ? (double)a.ColumnTotalFontSize : ink.Size : ink.Size;
-                var cellInk = style is null ? ink with { Bold = bold, Size = cellSize } : new Ink(NativePdfFont.AuthoredFamily(style.FontFamily, style.Bold, style.Italic), (double)style.FontSize,
-                    style.Bold, style.Italic, style.Underline, Color(style.Color)) { FontMode = ink.FontMode };
+                var cellInk = style is null ? ink with { Bold = bold, Size = cellSize } : new Ink(native is null
+                        ? NativePdfFont.AuthoredFamily(style.FontFamily, style.Bold, style.Italic) : style.FontFamily, (double)style.FontSize,
+                    style.Bold, style.Italic, style.Underline, Color(style.Color), Native: native is not null) { FontMode = ink.FontMode };
                 var text = cell.Text;
+                if (style?.TextRotation is 90 or 270)
+                {
+                    var width = Math.Max(0, h - 2 * py);
+                    var height = Math.Max(0, cw - 2 * px);
+                    var inset = style.TextInsetTwips / 20d;
+                    page.Save();
+                    page.Clip(cx + px, y + py, height, width);
+                    if (style.TextRotation == 90) page.Transform(0, -1, 1, 0, cx + px, y + h - py);
+                    else page.Transform(0, 1, -1, 0, cx + cw - px, y + py);
+                    Text(page, [new(text, cellInk)], inset, 0, Math.Max(0, width - inset), height, style.Alignment, true,
+                        lineHeight: ReportNativeCrossTabText.LineHeight(style) / cellInk.Em);
+                    page.Restore();
+                    continue;
+                }
                 if (native is { StackedLines: true } || native?.StackedRowGroups == true && !table.IsHeader && !rowHeader)
                 {
                     var lines = text.ReplaceLineEndings("\n").Split('\n');
@@ -961,9 +976,11 @@ internal static class ReportPdfExport
                 }
                 if (native is not null && rowHeader && !table.IsHeader)
                     text = string.Join("\n", text.ReplaceLineEndings("\n").Split('\n').Select(line => ReportNativeCrossTabText.Clip(line, style, (int)Math.Round(cw * 20) - 2 * native.PaddingX)));
+                // The cross-tab layout already broke the heading into lines that fit the column.
                 Text(page, [new(text, cellInk)], cx + px, y + py, Math.Max(0, cw - 2 * px),
                     Math.Max(0, h - 2 * py), style?.Alignment ?? (native is not null && !table.IsHeader && !rowHeader ? "right" : "left"), false,
-                    lineHeight: native is null ? 1.4 : text.Contains('\n') && style is not null ? ReportNativeCrossTabText.LineHeight(style) / cellInk.Em : Math.Min(1.4, (h - 2 * py) / cellInk.Em));
+                    lineHeight: native is null ? 1.4 : text.Contains('\n') && style is not null ? ReportNativeCrossTabText.LineHeight(style) / cellInk.Em : Math.Min(1.4, (h - 2 * py) / cellInk.Em),
+                    preserveHardBreaks: native is not null && table.IsHeader);
             }
         }
     }

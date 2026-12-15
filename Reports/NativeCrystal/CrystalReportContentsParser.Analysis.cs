@@ -936,7 +936,7 @@ internal static partial class CrystalReportContentsParser
             cell.Font.FontFamily, (decimal)cell.Font.Size, cell.Font.Bold, cell.Font.Italic, cell.Font.Underline, Css(cell.Color),
             cell.Border.BackgroundColor.A == 0 ? fill : Css(cell.Border.BackgroundColor), cell.Format.HorizontalAlignment switch
             { "HorizontalCenter" => "center", "RightAlign" or "Right" => "right", "LeftAlign" or "Left" => "left", _ => defaultAlignment })
-            { Suppressed = cell.Format.EnableSuppress, Conditions = cell.FontConditionReferences.Concat(cell.Border.ConditionReferences)
+            { Suppressed = cell.Format.EnableSuppress, TextRotation = cell.Format.TextRotation, Conditions = cell.FontConditionReferences.Concat(cell.Border.ConditionReferences)
                 .Concat(cell.Format.ConditionReferences).Where(reference => reference.Property != "ToolTipText").Select(reference =>
                 {
                     if (reference.Type != 1 || reference.Index < 0 || reference.Index >= data.FormulaFields.Count)

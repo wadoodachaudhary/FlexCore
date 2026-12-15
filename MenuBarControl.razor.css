@@ -18,3 +18,10 @@
     -webkit-user-modify: read-only;
     caret-color: transparent;
 }
+
+/* Keep parent-level choices reachable above the open dropdown's click-away surface. */
+.fx-menu-bar ::deep .fx-menu-trigger,
+.fx-menu-bar ::deep .fx-menu-primary {
+    position: relative;
+    z-index: 1201;
+}

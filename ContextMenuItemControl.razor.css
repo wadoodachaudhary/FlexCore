@@ -59,7 +59,7 @@
 }
 
 .fx-context-submenu {
-    display: none;
+    display: block;
     position: absolute;
     left: calc(100% - 1px);
     top: -4px;
@@ -73,13 +73,7 @@
     z-index: 1;
 }
 
-.fx-context-menu-item-host.has-submenu:hover > .fx-context-submenu,
-.fx-context-menu-item-host.has-submenu:focus-within > .fx-context-submenu {
-    display: block;
-}
-
-.fx-context-menu-item-host.has-submenu:hover > .fx-context-menu-item:not(:disabled),
-.fx-context-menu-item-host.has-submenu:focus-within > .fx-context-menu-item:not(:disabled) {
+.fx-context-menu-item-host.submenu-open > .fx-context-menu-item:not(:disabled) {
     background: #0078d7;
     color: #fff;
 }

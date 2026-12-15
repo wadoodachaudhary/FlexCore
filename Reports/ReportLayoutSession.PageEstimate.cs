@@ -176,7 +176,7 @@ public sealed partial class ReportLayoutSession
             var instance = _bands[band].Section;
             order[band] = Index(instance);
             rows[band] = _bands[band].Row;
-            var area = _layout.Areas.GetValueOrDefault(instance.Id);
+            var area = BreakArea(instance);
             flags[band] = (byte)((instance.NewPageBefore || area?.NewPageBefore == true ? ReportPageEstimateInput.NewPageBefore : 0)
                 | (instance.NewPageAfter || area?.NewPageAfter == true ? ReportPageEstimateInput.NewPageAfter : 0)
                 | (instance.PrintAtBottomOfPage || area?.PrintAtBottomOfPage == true ? ReportPageEstimateInput.PrintAtBottom : 0)

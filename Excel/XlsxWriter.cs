@@ -145,9 +145,52 @@ public static partial class XlsxWriter
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(sheet);
 
+        WriteSheets(destination, sheet.PreserveOversizedText ? PreserveLongText(sheet) : [sheet]);
+    }
+
+    /// <summary>Writes independent worksheets in one workbook. Names are made valid and unique without changing the source sheets.</summary>
+    public static byte[] WriteWorkbook(IReadOnlyList<XlsxSheet> worksheets)
+    {
+        using var buffer = new ChunkedBuffer();
+        WriteWorkbook(buffer, worksheets);
+        return buffer.ToArray();
+    }
+
+    public static void WriteWorkbook(Stream destination, IReadOnlyList<XlsxSheet> worksheets)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(worksheets);
+        if (worksheets.Count == 0) throw new ArgumentException("A workbook requires at least one worksheet.", nameof(worksheets));
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sources = new List<XlsxSheet>();
+        foreach (var source in worksheets)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            var stem = SanitizeSheetName(source.Name);
+            var name = stem;
+            for (var number = 2; !names.Add(name); number++)
+            {
+                var suffix = " (" + number.ToString(CultureInfo.InvariantCulture) + ")";
+                name = stem[..Math.Min(stem.Length, 31 - suffix.Length)] + suffix;
+            }
+            var copy = new XlsxSheet { Name = name, PreserveOversizedText = source.PreserveOversizedText, RowSource = source.RowSource };
+            copy.Rows.AddRange(source.Rows);
+            foreach (var width in source.ColumnWidths) copy.ColumnWidths.Add(width.Key, width.Value);
+            foreach (var link in source.InternalHyperlinks) copy.InternalHyperlinks.Add(link.Key, link.Value);
+            sources.Add(copy);
+        }
+        var sheets = new List<XlsxSheet>();
+        foreach (var source in sources)
+            if (source.PreserveOversizedText) sheets.AddRange(PreserveLongText(source, names));
+            else sheets.Add(source);
+        WriteSheets(destination, sheets);
+    }
+
+    private static void WriteSheets(Stream destination, IReadOnlyList<XlsxSheet> sheets)
+    {
+
         var strings = new SharedStrings();
         var styles = new StyleTable();
-        var sheets = sheet.PreserveOversizedText ? PreserveLongText(sheet) : [sheet];
 
         // First pass: register every style and shared string and size the content-sized
         // columns, so styles.xml and sharedStrings.xml are complete before any worksheet.
@@ -246,11 +289,11 @@ public static partial class XlsxWriter
                 return Format(register ? strings.GetIndex(s) : strings.IndexOf(s), content);
 
             case DateTime dt:
-                return Serial(dt.ToOADate(), content);
+                return Serial(dt.ToOADate(), content, date: true);
             case DateOnly d:
-                return Serial(d.ToDateTime(TimeOnly.MinValue).ToOADate(), content);
+                return Serial(d.ToDateTime(TimeOnly.MinValue).ToOADate(), content, date: true);
             case DateTimeOffset dto:
-                return Serial(dto.DateTime.ToOADate(), content);
+                return Serial(dto.DateTime.ToOADate(), content, date: true);
             case TimeOnly t:
                 return Serial(t.ToTimeSpan().TotalDays, content);
             case TimeSpan ts:
@@ -302,14 +345,15 @@ public static partial class XlsxWriter
             ? written
             : throw new InvalidOperationException("Cell value exceeds the render buffer.");
 
-    private static int Serial(double value, Span<char> content)
+    private static int Serial(double value, Span<char> content, bool date = false)
     {
         if (double.IsNaN(value) || double.IsInfinity(value))
         {
             content[0] = '0';
             return 1;
         }
-        if (value < OaDateFloor)
+        // The date floor must not clamp ordinary numeric cells, such as negative amounts.
+        if (date && value < OaDateFloor)
             value = OaDateFloor;
         return value.TryFormat(content, out var written, "R", CultureInfo.InvariantCulture)
             ? written
@@ -447,7 +491,10 @@ public static partial class XlsxWriter
     {
         if (string.IsNullOrWhiteSpace(name))
             return "Sheet1";
-        var cleaned = new string(name.Where(ch => !"[]:*?/\\".Contains(ch)).ToArray()).Trim();
+        // XML attributes normalize literal tabs/newlines to spaces. Normalize before naming sheets
+        // so workbook names, hyperlink targets and collision checks all use the same title.
+        var cleaned = new string(name.Where(ch => !"[]:*?/\\".Contains(ch))
+            .Select(ch => ch is '\r' or '\n' or '\t' ? ' ' : ch).ToArray()).Trim();
         if (cleaned.Length == 0)
             return "Sheet1";
         return cleaned.Length <= 31 ? cleaned : cleaned[..31];

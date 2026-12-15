@@ -308,9 +308,9 @@ public partial class PivotControl<TValue>
         }
     }
 
-    private void ChangeValueFormat(PivotValueConfig vc, ChangeEventArgs e)
+    private void ChangeValueFormat(PivotValueConfig vc, string? format)
     {
-        vc.Format = e.Value?.ToString() ?? string.Empty;
+        vc.Format = format ?? string.Empty;
         BuildPivot();
     }
 

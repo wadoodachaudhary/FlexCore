@@ -6,7 +6,7 @@ internal static class ReportCrossTabFormatting
 {
     internal static bool IsSupported(string property) => property.ToLowerInvariant() is "color" or "fontcolor" or "backgroundcolor"
         or "bold" or "enablebold" or "italic" or "enableitalic" or "underline" or "enableunderline" or "size" or "fontsize"
-        or "name" or "fontname" or "style" or "horizontalalignment" or "enablesuppress" or "displaystring" or "currencysymbol";
+        or "name" or "fontname" or "style" or "horizontalalignment" or "textrotation" or "enablesuppress" or "displaystring" or "currencysymbol";
 
     internal static (ReportNativeCrossTabCellStyle Style, string? Display) Apply(ReportNativeCrossTabCellStyle original, string originalDisplay,
         Func<object?, CrystalFormulaContext> context, Func<ReportGridFormula, bool, bool?>? deferSuppression = null)
@@ -23,6 +23,7 @@ internal static class ReportCrossTabFormatting
                 "underline" or "enableunderline" => original.Underline, "size" or "fontsize" => original.FontSize,
                 "name" or "fontname" => original.FontFamily, "style" => (original.Bold ? 1 : 0) + (original.Italic ? 2 : 0),
                 "horizontalalignment" => original.Alignment switch { "center" => 2m, "right" => 3m, _ => 1m },
+                "textrotation" => (decimal)original.TextRotation,
                 "enablesuppress" => original.Suppressed, "displaystring" => originalDisplay,
                 _ => throw new NotSupportedException("Unsupported cross-tab formatting condition: " + condition.Property)
             };
@@ -50,6 +51,11 @@ internal static class ReportCrossTabFormatting
                         _ => throw new NotSupportedException("Unsupported cross-tab alignment: " + alignment) } };
                     break;
                 case "enablesuppress": style = style with { Suppressed = CrystalFormula.Boolean(value) }; break;
+                case "textrotation":
+                    var rotation = CrystalFormula.Number(value);
+                    if (rotation is not (0 or 90 or 270)) throw new NotSupportedException("Unsupported cross-tab text rotation.");
+                    style = style with { TextRotation = (int)rotation };
+                    break;
                 case "displaystring": display = Convert.ToString(value, CultureInfo.CurrentCulture) ?? ""; break;
             }
         }

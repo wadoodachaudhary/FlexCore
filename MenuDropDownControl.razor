@@ -5,7 +5,8 @@
 @inject IJSRuntime JSRuntime
 @inject NavigationManager Navigation
 
-<div class="@ResolvedCssClass" contenteditable="false" @onclick:stopPropagation="true">
+<div class="@ResolvedCssClass" contenteditable="false" @onclick:stopPropagation="true"
+     @onmouseleave="OnWrapperPointerLeave">
     @if (SplitButton)
     {
         <div class="@ResolvedSplitCssClass">
@@ -85,6 +86,7 @@
                 class="fx-menu-backdrop"
                 tabindex="-1"
                 aria-label="Close menu"
+                @onmouseenter="OnPointerLeave"
                 @onclick="CloseFromBackdrop"></button>
         <CascadingValue Value="this" IsFixed="true">
             <div class="@ResolvedPanelCssClass"
@@ -115,6 +117,9 @@
     [Parameter] public RenderFragment? PrimaryContent { get; set; }
     [Parameter] public RenderFragment? TriggerContent { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Overrides the menu bar's pointer-leave policy. Standalone menus stay open by default.</summary>
+    [Parameter] public bool? CloseOnPointerLeave { get; set; }
 
     /// <summary>
     /// Raised when the panel transitions from closed to open — the VB6
@@ -156,7 +161,8 @@
     {
         if (Parent is not null)
         {
-            Parent.CloseAll();
+            if (ReferenceEquals(Parent.ActiveMenu, this))
+                Parent.CloseAll();
             return;
         }
 
@@ -277,6 +283,20 @@
         {
             Parent.Activate(this);
         }
+    }
+
+    private void OnPointerLeave()
+    {
+        if (CloseOnPointerLeave ?? Parent?.CloseOnPointerLeave ?? false)
+            RequestClose();
+    }
+
+    private void OnWrapperPointerLeave()
+    {
+        // A menu bar switches between sibling headings before it leaves the menu system.
+        // Its backdrop handles departure from the whole system instead.
+        if (Parent is null)
+            OnPointerLeave();
     }
 
     private Task OnTriggerKeyDown(KeyboardEventArgs e)

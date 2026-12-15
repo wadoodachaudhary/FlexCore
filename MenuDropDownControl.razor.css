@@ -189,3 +189,13 @@
     -webkit-user-select: none;
     caret-color: transparent;
 }
+
+/* Cross the trigger/panel gap without entering the click-away surface. */
+.fx-menu-panel::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: -1px;
+    right: -1px;
+    height: 3px;
+}

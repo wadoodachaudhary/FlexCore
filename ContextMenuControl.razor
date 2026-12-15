@@ -17,6 +17,8 @@
              @ref="_menuElement"
              role="menu"
              tabindex="-1"
+             @onmouseleave="HandlePointerLeaveAsync"
+             @onmouseover="CloseSubmenu"
              @onkeydown="HandleMenuKeyDownAsync"
              @onkeydown:preventDefault="true"
              @onclick:stopPropagation="true"
@@ -38,9 +40,46 @@
     [Parameter] public string? Style { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>Opt in to dismissing the menu and its submenus when the pointer leaves them.</summary>
+    [Parameter] public bool CloseOnPointerLeave { get; set; }
+
     private ElementReference _menuElement;
     private IJSObjectReference? _contextMenuJsModule;
     private bool _menuOpened;
+    private ContextMenuItemControl? _activeSubmenu;
+
+    protected override void OnParametersSet()
+    {
+        if (!Visible)
+        {
+            _menuOpened = false;
+            CloseSubmenu();
+        }
+    }
+
+    internal void ActivateItem(ContextMenuItemControl item)
+    {
+        if (!ReferenceEquals(_activeSubmenu, item))
+            CloseSubmenu();
+
+        _activeSubmenu = item.CanOpenSubmenu ? item : null;
+        _activeSubmenu?.OpenSubmenu();
+    }
+
+    internal void ForgetItem(ContextMenuItemControl item)
+    {
+        if (ReferenceEquals(_activeSubmenu, item))
+            _activeSubmenu = null;
+    }
+
+    private void CloseSubmenu()
+    {
+        var previous = _activeSubmenu;
+        _activeSubmenu = null;
+        previous?.CloseSubmenu();
+    }
+
+    private Task HandlePointerLeaveAsync() => CloseOnPointerLeave ? CloseAsync() : Task.CompletedTask;
 
     private string RootCssClass =>
         string.IsNullOrWhiteSpace(CssClass)
@@ -124,6 +163,7 @@
     public async Task CloseAsync()
     {
         _menuOpened = false;
+        CloseSubmenu();
 
         if (VisibleChanged.HasDelegate)
             await VisibleChanged.InvokeAsync(false);

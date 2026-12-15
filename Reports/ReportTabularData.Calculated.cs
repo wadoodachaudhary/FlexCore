@@ -172,6 +172,7 @@ public sealed partial record ReportTabularData
         var labelCount = native?.CompactRowHeaders == true ? 1 : rowCount;
         var summaryHeaders = native?.SummaryHeaderHeight > 0;
         var stack = native?.StackedRowGroups == true && !summaryHeaders && labelCount == rowCount;
+        var hierarchicalLabels = stack || native is { Templates.Count: > 0, CompactRowHeaders: false } && rowCount > 1;
         var slotsPerColumn = stack ? 1 : definition.Measures.Count;
         var parentHeadings = new List<string>(Enumerable.Repeat("", labelCount));
         var parentStyles = new List<ReportNativeCrossTabCellStyle?>(Enumerable.Repeat<ReportNativeCrossTabCellStyle?>(null, labelCount));
@@ -287,10 +288,12 @@ public sealed partial record ReportTabularData
                 var first = true;
                 var last = true;
                 var span = 1;
-                if (stack && level < row.Axis.Level)
+                if (hierarchicalLabels && level < row.Axis.Level)
                 {
                     // The parent caption spans its visible children, including the parent subtotal.
                     bool SharesPrefix(int index) => index >= 0 && index < rowMap.Length && rowMap[index].Axis.Level > level
+                        && !(row.Axis.Member is not null && row.Axis.Level - 1 <= level)
+                        && !(rowMap[index].Axis.Member is not null && rowMap[index].Axis.Level - 1 <= level)
                         && row.Axis.Path.Take(level + 1).SequenceEqual(rowMap[index].Axis.Path.Take(level + 1));
                     first = !SharesPrefix(visibleRow - 1);
                     last = !SharesPrefix(visibleRow + 1);
@@ -304,7 +307,7 @@ public sealed partial record ReportTabularData
                 }
                 styles.Add(Styled(style, row.Index, 0, 0, Part(row.Axis, level), ref text));
                 values.Add(first ? text : "");
-                if (stack && level <= row.Axis.Level)
+                if (hierarchicalLabels && level <= row.Axis.Level)
                     labelCells.Add(new(label, span, values[^1], null, first, last, visibleRow, label));
             }
             foreach (var column in columnMap)
@@ -332,7 +335,7 @@ public sealed partial record ReportTabularData
                 styles.Add(style);
                 values.Add(text);
             }
-            if (stack) labelRows.Add(labelCells);
+            if (hierarchicalLabels) labelRows.Add(labelCells);
             renderedRows.Add(new(values, row.Axis.Total)); cellStyles.Add(styles);
         }
         // All column captions share the tallest visible header cell, including the grand-total caption.
@@ -361,7 +364,7 @@ public sealed partial record ReportTabularData
         return new(renderedColumns, renderedRows, native is null ? rowCount : 0) { PrintCellFormulas = assignments.Count == 0 ? null : Print, NativeCrossTab = native, NativeCellStyles = cellStyles, NativeHeaderStyles = headerStyles,
             ParentHeadingRows = parentRows,
             ParentHeadings = summaryHeaders ? parentHeadings : null, ParentHeaderStyles = summaryHeaders ? parentStyles : null,
-            NativeRowLabelCells = stack ? labelRows : null, NativeRowHeights = rowHeights, NativeGrandTotalRows = rowMap.Select(row => row.Axis.Level == 0).ToArray() };
+            NativeRowLabelCells = hierarchicalLabels ? labelRows : null, NativeRowHeights = rowHeights, NativeGrandTotalRows = rowMap.Select(row => row.Axis.Level == 0).ToArray() };
     }
 
     private static GridAxis At(List<GridAxis> axis, int index) => index >= 0 && index < axis.Count ? axis[index]

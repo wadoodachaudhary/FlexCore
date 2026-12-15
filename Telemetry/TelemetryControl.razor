@@ -92,36 +92,6 @@
             </ToolbarControl>
 
             <div class="fx-tel-filter-bar">
-                @if (EnableProductAnalytics || HasCustomTabs)
-                {
-                    <div class="fx-tel-filter-item">
-                        <label class="fx-tel-filter-label">Section</label>
-                        <div class="fx-tel-mode-switch" role="group" aria-label="Telemetry Workspace Mode">
-                            <ButtonControl CssClass="@PillCss(ActiveWorkspaceMode == TelemetryWorkspaceMode.Observability)"
-                                           Tag="fx-tel-mode-observability"
-                                           OnClick="() => SwitchWorkspaceModeAsync(TelemetryWorkspaceMode.Observability)">
-                                Logs &amp; Telemetry
-                            </ButtonControl>
-                            @if (EnableProductAnalytics)
-                            {
-                                <ButtonControl CssClass="@PillCss(ActiveWorkspaceMode == TelemetryWorkspaceMode.ProductAnalytics)"
-                                               Tag="fx-tel-mode-product"
-                                               OnClick="() => SwitchWorkspaceModeAsync(TelemetryWorkspaceMode.ProductAnalytics)">
-                                    Product Analytics
-                                </ButtonControl>
-                            }
-                            @if (HasCustomTabs)
-                            {
-                                <ButtonControl CssClass="@PillCss(ActiveWorkspaceMode == TelemetryWorkspaceMode.CustomTabs)"
-                                               Tag="fx-tel-mode-custom"
-                                               OnClick="() => SwitchWorkspaceModeAsync(TelemetryWorkspaceMode.CustomTabs)">
-                                    @CustomWorkspaceLabel
-                                </ButtonControl>
-                            }
-                        </div>
-                    </div>
-                }
-
                 @if (_canCrossTenant && _tenantOptions.Count > 1)
                 {
                     <div class="fx-tel-filter-item">
@@ -133,7 +103,7 @@
                                              ValueChanged="OnTenantSelectionChangedAsync"
                                              ValueFieldName="@nameof(FilterOption.Value)"
                                              TextFieldName="@nameof(FilterOption.Text)"
-                                             Width="190px"
+                                             Width="170px"
                                              PanelMaxHeight="300"
                                              SuppressUnchangedValueChange="true" />
                     </div>
@@ -178,7 +148,7 @@
                                              ValueChanged="OnModuleChanged"
                                              ValueFieldName="@nameof(FilterOption.Value)"
                                              TextFieldName="@nameof(FilterOption.Text)"
-                                             Width="170px"
+                                             Width="140px"
                                              PanelMaxHeight="280"
                                              SuppressUnchangedValueChange="true" />
                     </div>
@@ -193,7 +163,7 @@
                                          ValueChanged="OnUserChanged"
                                          ValueFieldName="@nameof(FilterOption.Value)"
                                          TextFieldName="@nameof(FilterOption.Text)"
-                                         Width="135px"
+                                         Width="115px"
                                          PanelMaxHeight="280"
                                          SuppressUnchangedValueChange="true" />
                 </div>
@@ -206,18 +176,50 @@
                                     UpdateOnInput="true"
                                     ClearableText="true"
                                     Placeholder="Filter screen, location, tag, control, value..."
-                                    Width="240px" />
+                                    Width="200px" />
                 </div>
             </div>
         }
 
-        <TabStripControl Items="@TabItems"
-                         Tag="fx-tel-tabs"
-                         SelectedIndex="@_selectedTab"
-                         SelectedIndexChanged="OnTabChangedAsync"
-                         Orientation="TabOrientation.Horizontal"
-                         ShowOrientationMenu="false"
-                         CssClass="fx-tel-tabstrip" />
+        @* The section switch shares the tab row: the tabs beside it are that section's tabs. *@
+        <div class="fx-tel-tabrow">
+            @if (ShowChrome && (EnableProductAnalytics || HasCustomTabs))
+            {
+                <div class="fx-tel-filter-item fx-tel-section-item">
+                    <label class="fx-tel-filter-label">Section</label>
+                    <div class="fx-tel-mode-switch" role="group" aria-label="Telemetry Workspace Mode">
+                        <ButtonControl CssClass="@PillCss(ActiveWorkspaceMode == TelemetryWorkspaceMode.Observability)"
+                                       Tag="fx-tel-mode-observability"
+                                       OnClick="() => SwitchWorkspaceModeAsync(TelemetryWorkspaceMode.Observability)">
+                            Logs &amp; Telemetry
+                        </ButtonControl>
+                        @if (EnableProductAnalytics)
+                        {
+                            <ButtonControl CssClass="@PillCss(ActiveWorkspaceMode == TelemetryWorkspaceMode.ProductAnalytics)"
+                                           Tag="fx-tel-mode-product"
+                                           OnClick="() => SwitchWorkspaceModeAsync(TelemetryWorkspaceMode.ProductAnalytics)">
+                                Product Analytics
+                            </ButtonControl>
+                        }
+                        @if (HasCustomTabs)
+                        {
+                            <ButtonControl CssClass="@PillCss(ActiveWorkspaceMode == TelemetryWorkspaceMode.CustomTabs)"
+                                           Tag="fx-tel-mode-custom"
+                                           OnClick="() => SwitchWorkspaceModeAsync(TelemetryWorkspaceMode.CustomTabs)">
+                                @CustomWorkspaceLabel
+                            </ButtonControl>
+                        }
+                    </div>
+                </div>
+            }
+            <TabStripControl Items="@TabItems"
+                             Tag="fx-tel-tabs"
+                             SelectedIndex="@_selectedTab"
+                             SelectedIndexChanged="OnTabChangedAsync"
+                             Orientation="TabOrientation.Horizontal"
+                             ShowOrientationMenu="false"
+                             CssClass="fx-tel-tabstrip" />
+        </div>
 
         <div class="fx-tel-body">
             @if (ActiveWorkspaceMode == TelemetryWorkspaceMode.ProductAnalytics)

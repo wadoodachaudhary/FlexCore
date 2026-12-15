@@ -419,6 +419,8 @@ public sealed class ReportDesignerSection
     public bool NewPageBefore { get; set; }
     public bool NewPageAfter { get; set; }
     public bool ResetPageNumberAfter { get; set; }
+    // Effective owning-area flags stay independent of child-section suppression during pagination.
+    internal ReportLayoutArea? RuntimeArea { get; set; }
     public bool KeepTogether { get; set; } = true;
     public string BackgroundColor { get; set; } = "#ffffff";
     public List<ReportDesignerElement> Elements { get; set; } = new();

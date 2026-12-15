@@ -1,12 +1,18 @@
 @namespace Fx.ControlKit
+@implements IDisposable
 
-<div class="@WrapperCssClass" role="presentation">
+<div class="@WrapperCssClass" role="presentation"
+     @onmouseenter="HandleHostEnter" @onmouseleave="HandlePointerLeave"
+     @onmouseover:stopPropagation="true">
     <button class="@RootCssClass"
             type="button"
             role="menuitem"
             aria-haspopup="@(HasSubmenu ? "menu" : null)"
+            aria-expanded="@(HasSubmenu ? (_submenuOpen ? "true" : "false") : null)"
             disabled="@Disabled"
             title="@Title"
+            @onmouseenter="HandleItemEnter"
+            @onfocus="HandleItemEnter"
             @onclick="HandleClick">
         @if (IconContent is not null)
         {
@@ -26,16 +32,20 @@
             <span class="fx-context-menu-item-arrow" aria-hidden="true">&#9654;</span>
         }
     </button>
-    @if (HasSubmenu && !Disabled)
+    @if (CanOpenSubmenu && _submenuOpen)
     {
-        <div class="fx-context-submenu" role="menu">
-            @ChildContent
-        </div>
+        <CascadingValue Value="this" IsFixed="true">
+            <div class="fx-context-submenu" role="menu"
+                 @onmouseover="CloseChild" @onmouseover:stopPropagation="true">
+                @ChildContent
+            </div>
+        </CascadingValue>
     }
 </div>
 
 @code {
     [CascadingParameter] public ContextMenuControl? ParentMenu { get; set; }
+    [CascadingParameter] public ContextMenuItemControl? ParentItem { get; set; }
 
     [Parameter] public string Text { get; set; } = string.Empty;
     [Parameter] public string? Icon { get; set; }
@@ -49,10 +59,14 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private bool HasSubmenu => ChildContent is not null;
+    internal bool CanOpenSubmenu => HasSubmenu && !Disabled;
+    private bool _submenuOpen;
+    private bool _disposed;
+    private ContextMenuItemControl? _activeChild;
 
     private string WrapperCssClass =>
         HasSubmenu
-            ? "fx-context-menu-item-host has-submenu"
+            ? $"fx-context-menu-item-host has-submenu{(_submenuOpen ? " submenu-open" : "")}"
             : "fx-context-menu-item-host";
 
     private string RootCssClass =>
@@ -65,13 +79,93 @@
         : !string.IsNullOrWhiteSpace(Text) ? Text.Trim()
         : Title;
 
+    protected override void OnParametersSet()
+    {
+        if (!CanOpenSubmenu)
+            CloseSubmenu();
+    }
+
+    private void HandleHostEnter()
+    {
+        // Re-entering through an open flyout must preserve its deeper branch.
+        if (!_submenuOpen)
+            HandleItemEnter();
+    }
+
+    private void HandleItemEnter()
+    {
+        if (ParentItem is not null)
+            ParentItem.ActivateItem(this);
+        else if (ParentMenu is not null)
+            ParentMenu.ActivateItem(this);
+        else if (CanOpenSubmenu)
+            OpenSubmenu();
+    }
+
+    private void ActivateItem(ContextMenuItemControl item)
+    {
+        if (!ReferenceEquals(_activeChild, item))
+            CloseChild();
+        _activeChild = item.CanOpenSubmenu ? item : null;
+        _activeChild?.OpenSubmenu();
+    }
+
+    internal void OpenSubmenu()
+    {
+        if (_disposed || !CanOpenSubmenu)
+            return;
+        // Returning to this parent row closes only the deeper level.
+        CloseChild();
+        if (!_submenuOpen)
+        {
+            _submenuOpen = true;
+            StateHasChanged();
+        }
+    }
+
+    internal void CloseSubmenu()
+    {
+        CloseChild();
+        if (_submenuOpen)
+        {
+            _submenuOpen = false;
+            if (!_disposed)
+                StateHasChanged();
+        }
+    }
+
+    private void CloseChild()
+    {
+        var previous = _activeChild;
+        _activeChild = null;
+        previous?.CloseSubmenu();
+    }
+
+    private void HandlePointerLeave()
+    {
+        if (ParentMenu?.CloseOnPointerLeave == true)
+            CloseSubmenu();
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        if (ParentItem is not null && ReferenceEquals(ParentItem._activeChild, this))
+            ParentItem._activeChild = null;
+        ParentMenu?.ForgetItem(this);
+    }
+
     private async Task HandleClick()
     {
         if (Disabled)
             return;
 
-        if (HasSubmenu && !OnClick.HasDelegate)
-            return;
+        if (HasSubmenu)
+        {
+            HandleItemEnter();
+            if (!OnClick.HasDelegate)
+                return;
+        }
 
         RecordControlAction("Clicked", Text, Shortcut);
 

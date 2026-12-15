@@ -4394,7 +4394,9 @@ export function measureColumnContentWidths(gridRoot, fields, sampleSize, dom, te
         const field = th.getAttribute(o.fieldAttribute);
         if (!wanted.has(field)) continue;
         const label = th.querySelector(o.headerText) || th;
-        const slack = o.headerSlack != null ? o.headerSlack : edges(th) + 8;
+        // A fixed allowance is a floor: a header with wider padding (the resize grip's room) needs its own
+        // padding and borders, or a header wider than its column's cells is cut at Best Fit.
+        const slack = o.headerSlack != null ? Math.max(o.headerSlack, edges(th) + 8) : edges(th) + 8;
         bump(field, intrinsic(label) + iconRoom(th) + slack);
     }
 
@@ -4576,11 +4578,17 @@ export function activateActiveCellPopup(gridRoot, ari, field) {
 // row selector, reorder handle) and the collapsed borders the table adds beyond its column
 // widths come off as they actually render, so a fit lands exactly on the pane instead of a
 // few pixels over it (a horizontal scrollbar for nothing).
-export function measureGridAvailableWidth(gridRoot, scrollerSelector, fieldAttribute) {
+// gridWidth: what the data columns could share were the grid that wide (its borders and the scroll area's
+// scrollbar taken off), rather than as wide as it is now.
+export function measureGridAvailableWidth(gridRoot, scrollerSelector, fieldAttribute, gridWidth) {
     if (!gridRoot) return 0;
     const content = gridRoot.querySelector(scrollerSelector || ".fx-grid-content");
+    const exact = Number.isFinite(gridWidth) && gridWidth > 0;
     let available;
-    if (content && gridRoot.classList.contains("fx-grid-width-fit-columns"))
+    if (exact)
+        available = gridWidth - (gridRoot.offsetWidth - gridRoot.clientWidth)
+            - (content ? content.offsetWidth - content.clientWidth : 0);
+    else if (content && gridRoot.classList.contains("fx-grid-width-fit-columns"))
         available = gridRoot.clientWidth - (content.offsetWidth - content.clientWidth);
     else if (content && content.clientWidth > 0)
         available = content.clientWidth;
@@ -4603,7 +4611,8 @@ export function measureGridAvailableWidth(gridRoot, scrollerSelector, fieldAttri
         const table = headerRow.closest("table");
         if (table) available -= Math.max(0, table.getBoundingClientRect().width - ths);
     }
-    return Math.max(0, available - 2);
+    // A width asked for is met exactly; the grid's own width keeps a little slack against a stray scrollbar.
+    return Math.max(0, exact ? Math.floor(available) : available - 2);
 }
 
 const gridPageWidthObservers = new WeakMap();

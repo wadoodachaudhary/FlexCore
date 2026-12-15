@@ -134,6 +134,27 @@
 
 .fx-log-type-bar {
     flex-shrink: 0;
+    flex-wrap: nowrap;
+}
+
+/* The storage hint gives way first, so the log types and the hint stay on one row. */
+.fx-log-type-bar > .fx-log-type-side {
+    flex: 1 1 0;
+    min-width: 110px;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+}
+
+.fx-log-type-side > ::deep .fx-tel-pill {
+    flex: 0 0 auto;
+}
+
+.fx-log-type-side > .fx-tel-subbar-hint,
+.fx-log-type-side > .fx-log-find-status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .fx-log-hist-card {
@@ -148,9 +169,16 @@
     min-height: 0;
 }
 
-.fx-log-grid-pane {
-    flex: 1 1 64%;
-    min-height: 220px;
+/* Two classes: the shared grid-host rule would otherwise win and the grid would take the inspector's room. */
+.fx-log-split > .fx-log-grid-pane {
+    flex: 1 1 0;
+    min-height: 120px;
+}
+
+.fx-log-grid-pane ::deep .fx-group-drop-area {
+    padding-top: 2px;
+    padding-bottom: 2px;
+    min-height: 0;
 }
 
 .fx-log-grid-pane ::deep .fx-log-find-match td {
@@ -166,9 +194,24 @@
     color: #fca5a5;
 }
 
-.fx-log-inspector {
-    flex: 0 0 auto;
-    max-height: 200px;
+/* The pane is this control's own element, so its height holds; the card inside fills it. */
+.fx-log-inspector-pane {
+    flex: 0 0 165px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.fx-log-inspector-pane ::deep .fx-log-inspector {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.fx-log-inspector-pane ::deep .fx-card-body {
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
 }
@@ -191,7 +234,8 @@
 .fx-log-json-pre {
     margin: 0;
     padding: 7px 10px;
-    max-height: 125px;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
     background: var(--fx-tel-code-bg);
     color: var(--fx-tel-code-fg);

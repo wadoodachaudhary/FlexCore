@@ -470,6 +470,21 @@
 .fx-rpt-nav button:hover:not(:disabled) { background: #e9ecef; }
 .fx-rpt-nav button:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* Page orientation: an icon of the page as it is, its name below. */
+.fx-rpt-orientation-icon {
+    width: calc(24px * var(--fx-zoom, 1));
+    height: calc(18px * var(--fx-zoom, 1));
+    color: #3b4a5a;
+    display: block;
+    margin: 0 auto;
+}
+/* The caption keeps the width of the longer name, so turning the page does not move the rest of the toolbar. */
+.fx-rpt-orientation-label {
+    display: block;
+    min-width: 5.2em;
+    text-align: center;
+}
+
 .fx-rpt-zoom-controls { display: flex; align-items: center; gap: 4px; }
 .fx-rpt-zoom-controls select {
     padding: 4px 8px;

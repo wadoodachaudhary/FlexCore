@@ -134,6 +134,8 @@ public partial class GridControl<TValue>
                 classes.Add("fx-grid-paged");
             if (EffectiveWidthMode == GridWidthMode.FitColumns && WidthMode == GridWidthMode.FitColumns && string.IsNullOrWhiteSpace(Width))
                 classes.Add("fx-grid-width-fit-columns");
+            if (IsAwaitingOpeningBestFit)
+                classes.Add(OpeningBestFitCssClass);
             if (!string.IsNullOrWhiteSpace(Height))
                 classes.Add("fx-grid-has-height");
             if (!ScrollTrack && (UseRowWindowing || UseGroupedRowWindowing))

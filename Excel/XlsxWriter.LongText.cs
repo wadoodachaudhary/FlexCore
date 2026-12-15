@@ -10,14 +10,14 @@ public static partial class XlsxWriter
 
     // The main sheet reads the caller's rows. Only a row holding oversized text is replaced, by a
     // copy, so the caller's sheet is never edited.
-    private static List<XlsxSheet> PreserveLongText(XlsxSheet source)
+    private static List<XlsxSheet> PreserveLongText(XlsxSheet source, HashSet<string>? workbookNames = null)
     {
         var replaced = new ReplacedRows(source);
         var main = new XlsxSheet { Name = SanitizeSheetName(source.Name), RowSource = replaced };
         foreach (var entry in source.ColumnWidths) main.ColumnWidths.Add(entry.Key, entry.Value);
         foreach (var entry in source.InternalHyperlinks) main.InternalHyperlinks.Add(entry.Key, entry.Value);
         var sheets = new List<XlsxSheet> { main };
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { main.Name };
+        var names = workbookNames ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase) { main.Name };
         XlsxSheet? continuation = null;
         for (var rowIndex = 0; rowIndex < source.RowCount; rowIndex++)
         {

@@ -194,6 +194,7 @@ public sealed partial class ReportLayoutSession
         DrillReadPass? readPass = null, bool initializePrintContext = false, bool loadSubreportsOnDemand = false)
     {
         _layout = layout;
+        _flatSourceSchema = data;
         CaptureCurrencySchema(data);
         _navigationRoot = navigationRoot ?? Guid.NewGuid().ToString("N");
         _drillDownGroupLevel = drillDownGroupLevel;
@@ -250,6 +251,7 @@ public sealed partial class ReportLayoutSession
         }
         else PrepareRows();
         PreparePhysicalPageSchedule();
+        _loadSubreportsOnDemand = loadSubreportsOnDemand;
         _subreportsOnDemand = loadSubreportsOnDemand && CanLoadSubreportsOnDemand();
         if (_physicalPageSchedule) { _formulaPage = 1; _formulaPages = 1; }
         _initializingPrintContext = _replayingPrint = initializePrintContext;
@@ -1312,6 +1314,16 @@ public sealed partial class ReportLayoutSession
         _ => ""
     };
 
+    private bool HasPageBoundary(ReportDesignerSection section) => section.NewPageBefore || section.NewPageAfter
+        || BreakArea(section) is { } area && (area.NewPageBefore || area.NewPageAfter)
+        || ConditionalPageBoundary(_layout.AreaConditions, section.Id) || ConditionalPageBoundary(_layout.SectionConditions, section.Id);
+
+    private static bool ConditionalPageBoundary(Dictionary<string, Dictionary<string, CrystalFormula>> table, string section)
+        => table.GetValueOrDefault(section)?.Keys.Any(key => key.Equals("EnableNewPageBefore", StringComparison.OrdinalIgnoreCase)
+            || key.Equals("EnableNewPageAfter", StringComparison.OrdinalIgnoreCase)) == true;
+
+    private ReportLayoutArea? BreakArea(ReportDesignerSection section) => section.RuntimeArea ?? _layout.Areas.GetValueOrDefault(section.Id);
+
     private void BuildBands()
     {
         var sections = _layout.Document.Sections.Where(InDrillScope).ToList();
@@ -1321,7 +1333,7 @@ public sealed partial class ReportLayoutSession
             foreach (var section in sections.Where(section => section.Kind == kind && (group is null || ReportDesignerEditing.GetGroupNumber(_layout.Document, section) == group + 1)))
             {
                 var band = CreateBand(section, row, repeats);
-                if (band.Suppressed && !HasVisibilityEvent(section.Id)) continue;
+                if (band.Suppressed && !HasVisibilityEvent(section.Id) && !HasPageBoundary(section)) continue;
                 _bands.Add(band);
                 if (kind == "GroupHeader" && (_layout.Areas.GetValueOrDefault(section.Id)?.RepeatHeader ?? false)) repeats.Add(band);
             }
@@ -1472,9 +1484,9 @@ public sealed partial class ReportLayoutSession
             }
             if (bandIndex >= trailingSpacer && !(band.Section.Kind == "ReportFooter" && bandIndex > 0
                 && bands[bandIndex - 1] is var preceding && preceding.Section.Kind == "GroupFooter"
-                && (preceding.Section.NewPageAfter || _layout.Areas.GetValueOrDefault(preceding.Section.Id)?.NewPageAfter == true))) continue;
-            if (band.Suppressed) { HiddenEvent(band); continue; }
-            if (band.Section.SuppressIfBlank && IsBlank(band)) { BlankEvent(band); continue; }
+                && (preceding.Section.NewPageAfter || BreakArea(preceding.Section)?.NewPageAfter == true))) continue;
+            if (band.Suppressed) { HiddenBoundary(band); continue; }
+            if (band.Section.SuppressIfBlank && IsBlank(band)) { HiddenBoundary(band, blank: true); continue; }
             // A header may underlay the body of its group, but its matching footer follows its full extent.
             if (band.Section.Kind is "GroupFooter" or "ReportFooter")
             {
@@ -1488,7 +1500,7 @@ public sealed partial class ReportLayoutSession
                 }
             }
             var height = Height(band);
-            var area = _layout.Areas.GetValueOrDefault(band.Section.Id);
+            var area = BreakArea(band.Section);
             var areaId = areaOf.GetValueOrDefault(band.Section.Id) ?? "";
             int FreshBodyRoom() => page.Bottom - (band.Section.Kind == "ReportHeader" ? 0 :
                 headers.Sum(s => Space(Blankness(Furnish(_furniture[(s.Id, band.Row)])))))
@@ -1552,7 +1564,7 @@ public sealed partial class ReportLayoutSession
                 if (sectionKeep > room && band.Section.KeepTogether && (sectionKeep <= FreshBodyRoom() || band.Section.Kind == "GroupFooter" && page.Cursor > page.BodyStart)
                     || height > room && KeptSubreport()) return 0;
                 if (band.InlineSections?.Any(s => !s.FirstVisible && s.Start == 0 && s.End > s.Start
-                    && ((s.Format ?? s.Source.Section).NewPageBefore || s.Source.Owner!._layout.Areas.GetValueOrDefault(s.Source.Section.Id)?.NewPageBefore == true)) == true) return 0;
+                    && ((s.Format ?? s.Source.Section).NewPageBefore || s.Source.Owner!.BreakArea(s.Format ?? s.Source.Section)?.NewPageBefore == true)) == true) return 0;
                 var part = Math.Min(height, room);
                 if ((band.ForcedBreaks?.Where(point => point > 0 && point <= part).DefaultIfEmpty(0).Min() ?? 0) is > 0 and var forced) return forced;
                 if (part < height && band.Breaks is { Count: > 0 } && !SafeAt(band, part))
@@ -1639,14 +1651,15 @@ public sealed partial class ReportLayoutSession
                 || (height > page.Bottom - page.Cursor && KeptSubreport())))
                 page = NewPage(band.Row, band.Repeats, withHeaders);
             band = PageBand(bandIndex);
-            if (band.Suppressed) { HiddenEvent(band); continue; }
+            area = BreakArea(band.Section);
+            if (band.Suppressed) { HiddenBoundary(band); continue; }
             height = Height(band);
             var offset = 0;
             do
             {
                 if (page.Bottom <= page.Cursor) page = NewPage(band.Row, band.Repeats, withHeaders);
                 if (page.HasBody && band.InlineSections?.Any(s => !s.FirstVisible && s.Start == offset && s.End > s.Start
-                    && ((s.Format ?? s.Source.Section).NewPageBefore || s.Source.Owner!._layout.Areas.GetValueOrDefault(s.Source.Section.Id)?.NewPageBefore == true)) == true)
+                    && ((s.Format ?? s.Source.Section).NewPageBefore || s.Source.Owner!.BreakArea(s.Format ?? s.Source.Section)?.NewPageBefore == true)) == true)
                 {
                     page = NewPage(band.Row, band.Repeats, withHeaders);
                     if (offset == 0) { band = PageBand(bandIndex); height = Height(band); }
@@ -1661,9 +1674,12 @@ public sealed partial class ReportLayoutSession
                     var owner = ending.Source.Owner!;
                     if (owner.Conditions(owner._layout.SectionConditions, ending.Source.Section.Id, true)
                         .Concat(owner.Conditions(owner._layout.AreaConditions, ending.Source.Section.Id, true))
-                        .Any(c => c.Key.Equals("EnableNewPageAfter", StringComparison.OrdinalIgnoreCase))
-                        && ForPage(ending.Source, page.Number, ExpectedCount(pages.Count - 1)).Section.NewPageAfter)
-                        forced = forced == 0 ? ending.End : Math.Min(forced, ending.End);
+                        .Any(c => c.Key.Equals("EnableNewPageAfter", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var formatted = ForPage(ending.Source, page.Number, ExpectedCount(pages.Count - 1)).Section;
+                        if (formatted.NewPageAfter || owner.BreakArea(formatted)?.NewPageAfter == true)
+                            forced = forced == 0 ? ending.End : Math.Min(forced, ending.End);
+                    }
                 }
                 var kept = band.InlineSections?.Where(s => (s.Format ?? s.Source.Section).KeepTogether && s.Start >= offset
                     && s.Start < offset + slice && s.End > offset + slice).OrderBy(s => s.Start).FirstOrDefault();
@@ -1732,6 +1748,7 @@ public sealed partial class ReportLayoutSession
                     AddInlineHeaders(page, band, offset);
                 }
             } while (offset < height);
+            area = BreakArea(band.Section);
             if (area is { VisibleInstanceLimit: > 0 })
             {
                 var last = limitedInstances.GetValueOrDefault(band.Section.Id);
@@ -1747,7 +1764,7 @@ public sealed partial class ReportLayoutSession
                     // A group that requests a fresh sheet takes the first page header with it.
                     var next = bands.Skip(bandIndex + 1).FirstOrDefault(b => !b.Suppressed && !(b.Section.SuppressIfBlank && IsBlank(b)));
                     if (next?.Section.Kind != "GroupHeader" || !(next.Section.NewPageBefore
-                        || _layout.Areas.GetValueOrDefault(next.Section.Id)?.NewPageBefore == true)) EnsureHeaders(band.Row);
+                        || BreakArea(next.Section)?.NewPageBefore == true)) EnsureHeaders(band.Row);
                 }
             }
             if (breakAfter) page.Cursor = page.Bottom;
@@ -2324,6 +2341,20 @@ public sealed partial class ReportLayoutSession
                 }
             }
         }
+        // Pagination actions survive suppression of either a section or its owning area.
+        // Defer the break until another visible band arrives, so a final suppressed footer adds no empty page.
+        void HiddenBoundary(Band hidden, bool blank = false)
+        {
+            var area = BreakArea(hidden.Section);
+            void Break()
+            {
+                if (InColumns(hidden.Section) && block is not null) breakNow = true;
+                else { CloseColumns(); if (page.HasBody) page.Cursor = page.Bottom; }
+            }
+            if (hidden.Section.NewPageBefore || area?.NewPageBefore == true) Break();
+            if (blank) BlankEvent(hidden); else HiddenEvent(hidden);
+            if (hidden.Section.NewPageAfter || area?.NewPageAfter == true) Break();
+        }
         void HiddenEvent(Band hidden)
         {
             if (!HasVisibilityEvent(hidden.Section.Id)) return;
@@ -2487,7 +2518,8 @@ public sealed partial class ReportLayoutSession
                 cellLeft = ColumnLeft(column); cellCursor = page.Cursor; cellLimit = page.Bottom;
             }
             band = PageBand(bandIndex);
-            if (band.Suppressed) { HiddenEvent(band); return; }
+            area = BreakArea(band.Section);
+            if (band.Suppressed) { HiddenBoundary(band); return; }
             var height = Height(band);
             // A section printed at the bottom goes to the bottom of its label, or of the page; its area then fills the column (row), so what follows
             // starts the next column (row).
@@ -2543,7 +2575,7 @@ public sealed partial class ReportLayoutSession
             return blank ? band with { Blank = true } : band;
         }
         bool IsFooterSpacer(Band band) => band.Section.Kind is "GroupFooter" or "ReportFooter"
-            && !band.Section.NewPageAfter && _layout.Areas.GetValueOrDefault(band.Section.Id) is not ({ NewPageAfter: true } or { ReserveFinalFooter: true })
+            && !band.Section.NewPageAfter && BreakArea(band.Section) is not ({ NewPageAfter: true } or { ReserveFinalFooter: true })
             && band.Items.Count == 0 && band.Section.Elements.Count == 0
             && band.Section.BackgroundColor.ToLowerInvariant() is "transparent" or "#ffffff"
             && !band.Section.UnderlayFollowingSections
@@ -2583,7 +2615,7 @@ public sealed partial class ReportLayoutSession
                     && (p.Offset == 0 && p.Height >= Height(p.Band) || p.Band.Items.Any(i => i.Table?.NativeCrossTab != null))));
         bool PrintedFooterResets(Page previous) => previous.FooterResetsNumber && !OmitsFooter(previous, true);
         bool ResetsAfterFooter(Band band) => !band.Blank && !band.Suppressed
-            && (band.Section.ResetPageNumberAfter || _layout.Areas.GetValueOrDefault(band.Section.Id)?.ResetPageNumberAfter == true);
+            && (band.Section.ResetPageNumberAfter || BreakArea(band.Section)?.ResetPageNumberAfter == true);
         Page NewPage(int row, List<Band> repeats, bool withHeaders = true)
         {
             _pageStartBands.Add(Math.Max(0, sequence));
@@ -2630,8 +2662,8 @@ public sealed partial class ReportLayoutSession
             var closingFooter = sequence >= 0 && sequence < bands.Count
                 && bands[sequence].Section.Kind is "GroupFooter" or "ReportFooter"
                 && !bands[sequence].Section.NewPageBefore && !bands[sequence].Section.NewPageAfter
-                && _layout.Areas.GetValueOrDefault(bands[sequence].Section.Id)?.NewPageBefore != true
-                && _layout.Areas.GetValueOrDefault(bands[sequence].Section.Id)?.NewPageAfter != true
+                && BreakArea(bands[sequence].Section)?.NewPageBefore != true
+                && BreakArea(bands[sequence].Section)?.NewPageAfter != true
                 ? _bands[sequence] : null;
             var closingGroup = closingFooter is null ? int.MaxValue : closingFooter.Section.Kind == "ReportFooter"
                 ? 0 : ReportDesignerEditing.GetGroupNumber(_layout.Document, closingFooter.Section);
@@ -2931,8 +2963,13 @@ public sealed partial class ReportLayoutSession
                     var childWidth = Math.Min(item.Element.WidthTwips, (printableWidth ?? size.ContentWidthTwips) - item.Element.LeftTwips);
                     var nested = Expand(ForPage(original, context.Page, context.Count, physicalPage: furniture?.Physical ?? 0, objectPage: objectPage, furniture: furniture is not null),
                         measurementOffset + item.ChildMeasurementOffset, objectPage, childWidth, furniture);
-                    if (nested.Suppressed) { inlineSections.Add(new(cursor, cursor, original, nested.Section)); continue; }
-                    if (nested.Section.SuppressIfBlank && IsBlank(nested)) { inlineSections.Add(new(cursor, cursor, original, nested.Section, true)); continue; }
+                    if (nested.Suppressed || nested.Section.SuppressIfBlank && IsBlank(nested))
+                    {
+                        var boundary = child.BreakArea(nested.Section);
+                        if (cursor > top && (nested.Section.NewPageBefore || nested.Section.NewPageAfter || boundary?.NewPageBefore == true || boundary?.NewPageAfter == true)) forcedBreaks.Add(cursor);
+                        inlineSections.Add(new(cursor, cursor, original, nested.Section, !nested.Suppressed));
+                        continue;
+                    }
                     // A no-grow subreport only prints child bands that fit its authored box.
                     // The first omitted band's calculation fields still run during formatting.
                     if (cursor + Height(nested) > fixedBottom)
@@ -2955,7 +2992,7 @@ public sealed partial class ReportLayoutSession
                         var header = Expand(repeat, measurementOffset + item.ChildMeasurementOffset, objectPage, childWidth, furniture);
                         active[repeat] = (cursor, header with { Items = header.Items.Select(i => Shift(i, item.Element.LeftTwips, 0, item.Element.WidthTwips)).ToList() });
                     }
-                    var nestedArea = child._layout.Areas.GetValueOrDefault(original.Section.Id);
+                    var nestedArea = child.BreakArea(nested.Section);
                     // A child starts a fresh report even when its object is inset in the parent.
                     // New Page Before on its first visible band must not split that inset off.
                     if ((nested.Section.NewPageBefore || nestedArea?.NewPageBefore == true) && cursor > top) forcedBreaks.Add(cursor);
@@ -2994,7 +3031,7 @@ public sealed partial class ReportLayoutSession
                 Id = source.Section.Id, Name = source.Section.Name, Kind = source.Section.Kind, HeightTwips = source.Section.HeightTwips + grown,
                 BackgroundColor = source.Section.BackgroundColor, KeepTogether = source.Section.KeepTogether, NewPageBefore = source.Section.NewPageBefore,
                 NewPageAfter = source.Section.NewPageAfter, PrintAtBottomOfPage = source.Section.PrintAtBottomOfPage,
-                ResetPageNumberAfter = source.Section.ResetPageNumberAfter, RelativePositions = source.Section.RelativePositions,
+                ResetPageNumberAfter = source.Section.ResetPageNumberAfter, RelativePositions = source.Section.RelativePositions, RuntimeArea = source.Section.RuntimeArea,
                 SuppressIfBlank = source.Section.SuppressIfBlank, UnderlayFollowingSections = source.Section.UnderlayFollowingSections
             };
             var expanded = source with { Section = section, Items = items, Breaks = SortedDistinct(breaks), ForcedBreaks = SortedDistinct(forcedBreaks), InlineHeaders = inlineHeaders, InlineSections = inlineSections, PageStartInk = pageStartInk };

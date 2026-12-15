@@ -136,11 +136,13 @@
                                     <option value="Min">Min</option>
                                     <option value="Max">Max</option>
                                 </select>
+                                @* Bound, so a reply to one key never writes older text over keys typed since. *@
                                 <input class="fx-pivot-format-input"
-                                       value="@vc.Format"
                                        placeholder="Format"
                                        title=".NET format, e.g. N0, N2, C2. Blank uses plain numbers."
-                                       @oninput="(e) => ChangeValueFormat(vc, e)" />
+                                       @bind:event="oninput"
+                                       @bind:get="vc.Format"
+                                       @bind:set="format => ChangeValueFormat(vc, format)" />
                                 <button class="fx-pivot-chip-remove" @onclick="() => RemoveValueField(vc)">✕</button>
                             </div>
                         }

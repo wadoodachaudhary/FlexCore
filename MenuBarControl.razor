@@ -10,6 +10,9 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public string CssClass { get; set; } = string.Empty;
 
+    /// <summary>Opt in to closing dropdowns when the pointer leaves their area.</summary>
+    [Parameter] public bool CloseOnPointerLeave { get; set; }
+
     internal MenuDropDownControl? ActiveMenu { get; private set; }
     internal bool HasActiveMenu => ActiveMenu is not null;
 

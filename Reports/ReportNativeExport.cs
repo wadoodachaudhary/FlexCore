@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Fx.ControlKit.Grid;
+using Fx.ControlKit.Excel;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Fx.ControlKit.Reports;
 
-public enum ReportNativeExportFormat { Html, Csv, Xlsx, Pdf }
+public enum ReportNativeExportFormat { Html, Csv, Xlsx, Pdf, XlsxPivotTable, XlsxCrossTab = XlsxPivotTable }
 
 /// <summary>Native PDF font realization. Neither mode changes completed report pagination.</summary>
 public enum ReportPdfFontMode
@@ -34,7 +35,7 @@ public static class ReportNativeExport
 
     public static async Task<GridExportResult> ExportAsync(ReportTab tab, ReportNativeExportFormat format, ReportPdfFontMode pdfFontMode, string? fileName = null)
     {
-        RequireComplete(tab);
+        if (!IsDataExport(format)) RequireComplete(tab);
         if (format != ReportNativeExportFormat.Html || tab.PageSnapshots.Count == 0) return Export(tab, format, pdfFontMode, fileName);
         var pages = await RenderPagesAsync(tab.PageSnapshots);
         return Export(new ReportTab { Title = tab.Title, Pages = pages, PositionedPage = tab.PositionedPage, Orientation = tab.Orientation }, format, fileName);
@@ -82,7 +83,7 @@ public static class ReportNativeExport
 
     public static GridExportResult Export(ReportTab tab, ReportNativeExportFormat format, ReportPdfFontMode pdfFontMode, string? fileName = null)
     {
-        RequireComplete(tab);
+        if (!IsDataExport(format)) RequireComplete(tab);
         if (format == ReportNativeExportFormat.Html && tab.PageSnapshots.Any(page => page.Bands.Any(band => band.Objects.Any(item => item.Analysis is not null || item.Table is not null))))
             throw new InvalidOperationException("Use ExportAsync for reports containing chart or cross-tab components.");
         var name = Path.GetFileNameWithoutExtension(fileName ?? tab.Title);
@@ -103,10 +104,25 @@ public static class ReportNativeExport
                 string.Concat(tab.Pages.Select(page => "<div class=\"fx-export-page\">" + page + "</div>")) + "</body></html>";
             return new(Encoding.UTF8.GetBytes(html), name + ".html", "text/html;charset=utf-8");
         }
+        // One Excel action: cross-tabs include a native pivot and its complete source Data sheet.
+        // Ordinary reports and CSV continue to export the full flat source records, and so does a cross-tab
+        // that cannot be a PivotTable: the result's Note says that the pivot was left out, and why.
+        var session = tab.NativeSession ?? tab.CreateDataExport?.Target as ReportLayoutSession;
+        string? note = null;
+        if (format == ReportNativeExportFormat.XlsxPivotTable
+            || format == ReportNativeExportFormat.Xlsx && session?.HasCrossTabExport == true)
+        {
+            if (session is null) throw new InvalidOperationException("This report tab has no PivotTable export snapshot.");
+            if (session.TryCreatePivotTableExport(out var reason) is { } pivot && XlsxWriter.TryWritePivotTable(pivot, out reason) is { } workbook)
+                return new(workbook, name + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            if (format == ReportNativeExportFormat.XlsxPivotTable)
+                throw new NotSupportedException($"This cross-tab cannot be an Excel PivotTable. {reason} Export Excel or CSV for its flat source records.");
+            note = "PivotTable left out: " + reason;
+        }
         if (format is not (ReportNativeExportFormat.Csv or ReportNativeExportFormat.Xlsx)) throw new NotSupportedException("Unknown native report export format.");
         if (format == ReportNativeExportFormat.Xlsx && tab.CreateDataExport?.Target is TabularData tabular) return tabular.Xlsx(name + ".xlsx");
         var data = tab.CreateDataExport?.Invoke() ?? throw new InvalidOperationException("This report tab has no data export snapshot.");
-        if (format == ReportNativeExportFormat.Xlsx) return GridExporter.Export(ReadableSpreadsheet(data), GridExportFormat.Xlsx, name + ".xlsx");
+        if (format == ReportNativeExportFormat.Xlsx) return GridExporter.Export(ReadableSpreadsheet(data), GridExportFormat.Xlsx, name + ".xlsx") with { Note = note };
         // CSV has no typed cells. Prefix formula-like text without changing the native XLSX values.
         var csv = new GridExportTable { Title = data.Title, SheetName = data.SheetName, IncludeHeaderRow = data.IncludeHeaderRow };
         foreach (var column in data.Columns) csv.Columns.Add(new(SafeText(column.Header)));
@@ -117,7 +133,7 @@ public static class ReportNativeExport
 
     // Paper frames may deliberately clip a value; data columns must not inherit that clipping.
     // Size from display text, not an XLSX shared-string index or a date's numeric serial.
-    private static GridExportTable ReadableSpreadsheet(GridExportTable source)
+    internal static GridExportTable ReadableSpreadsheet(GridExportTable source)
     {
         var result = new GridExportTable { Title = source.Title, SheetName = source.SheetName, IncludeHeaderRow = source.IncludeHeaderRow, PreserveOversizedText = true };
         for (var index = 0; index < source.Columns.Count; index++)
@@ -180,12 +196,30 @@ public static class ReportNativeExport
         return table;
     }
 
-    // On-demand subreport columns are links with no data; the viewer draws them as links, not values.
-    // A column the query did not return has no source and exports blank, as the viewer shows it.
+    // Visibility belongs to the printed view. Export each real query column once, in authored order
+    // followed by the remaining inputs; subreport links and missing-field placeholders are not data.
     private static (List<ReportColumn> Visible, DataColumn?[] Sources) TabularColumns(DataTable data, IReadOnlyList<ReportColumn> columns)
     {
-        var visible = columns.Where(c => !c.Hidden && !c.IsSubreportObject).ToList();
-        return (visible, visible.Select(column => data.Columns.Contains(column.Field) ? data.Columns[column.Field] : null).ToArray());
+        var visible = new List<ReportColumn>();
+        var sources = new List<DataColumn?>();
+        var used = new HashSet<DataColumn>(ReferenceEqualityComparer.Instance);
+        var captions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(DataColumn source, ReportColumn? authored = null)
+        {
+            if (!used.Add(source)) return;
+            var title = string.IsNullOrWhiteSpace(authored?.HeaderText) ? source.ColumnName : authored.HeaderText;
+            var caption = title;
+            for (var suffix = 2; !captions.Add(caption); suffix++) caption = $"{title} ({suffix})";
+            visible.Add(new() { Field = source.ColumnName, HeaderText = caption, Format = authored?.Format ?? "",
+                Width = authored?.Width ?? 100, Alignment = authored?.Alignment ?? ReportAlignment.Left,
+                ColumnType = authored?.ColumnType ?? ReportColumnType.Text });
+            sources.Add(source);
+        }
+        foreach (var column in columns)
+            if (!column.IsSubreportObject && data.Columns.Contains(column.Field) && data.Columns[column.Field] is { } source)
+                Add(source, column);
+        foreach (DataColumn source in data.Columns) Add(source);
+        return (visible, sources.ToArray());
     }
 
     private static object? TabularValue(DataRow row, DataColumn? source)
@@ -248,6 +282,9 @@ public static class ReportNativeExport
     {
         if (!tab.IsPaginationComplete) throw new InvalidOperationException("Complete report pagination before exporting; the loaded pages are only a preview.");
     }
+
+    private static bool IsDataExport(ReportNativeExportFormat format) =>
+        format is ReportNativeExportFormat.Csv or ReportNativeExportFormat.Xlsx or ReportNativeExportFormat.XlsxPivotTable;
 
     private static string SafeText(string value)
     {

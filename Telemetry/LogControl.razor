@@ -171,7 +171,7 @@
                 }
             </div>
 
-            <div class="fx-tel-pill-group">
+            <div class="fx-tel-pill-group fx-log-type-side">
                 <ButtonControl CssClass="@PillCss(_includeSqlLogs)"
                                Tag="fx-log-toggle-sql"
                                Title="Include SQL statements, slow queries, and database errors in the unified log grid"
@@ -184,7 +184,7 @@
                 }
                 else if (!string.IsNullOrWhiteSpace(ActiveSnapshot?.StorageHint))
                 {
-                    <span class="fx-tel-subbar-hint">@ActiveSnapshot!.StorageHint</span>
+                    <span class="fx-tel-subbar-hint" title="@ActiveSnapshot!.StorageHint">@ActiveSnapshot!.StorageHint</span>
                 }
             </div>
         </div>
@@ -219,7 +219,7 @@
                              GroupHeaderTextSelector="@FormatGroupHeader"
                              HideGroupedColumns="false"
                              ShowGroupExpandCollapse="true"
-                             ShowSearchBar="true"
+                             ShowSearchBar="false"
                              ShowExpressionFilterButton="true"
                              AllowSorting="true"
                              AllowFiltering="true"
@@ -282,6 +282,7 @@
             @if (_showInspectorPanel)
             {
                 var inspected = SelectedOrLatestRow;
+                <div class="fx-log-inspector-pane">
                 <CardControl Title="Standard Structured Log &amp; SQL Row Inspector (CloudWatch Logs Insights &amp; Serilog CLEF)"
                              CssClass="fx-tel-card fx-log-inspector"
                              Elevation="1">
@@ -332,6 +333,7 @@
                         <div class="fx-tel-empty fx-tel-empty-compact">Select any log line above to inspect its CloudWatch &amp; Serilog CLEF JSON payload.</div>
                     }
                 </CardControl>
+                </div>
             }
         </div>
 

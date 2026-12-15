@@ -3,6 +3,7 @@ using System.Globalization;
 using Fx.ControlKit.Data;
 using Fx.ControlKit.Logging;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace Fx.ControlKit.Grid;
 
@@ -58,6 +59,12 @@ public partial class SQLTableControl : IDisposable
 
     [Parameter] public bool ShowToolbar { get; set; } = true;
     [Parameter] public bool ShowSearch { get; set; } = true;
+
+    /// <summary>
+    /// True (default): the search applies as the user types, once typing pauses. False: the typed text stays
+    /// in the browser, with nothing sent per key, until Enter, Tab or leaving the box applies it.
+    /// </summary>
+    [Parameter] public bool SearchAsYouType { get; set; } = true;
     [Parameter] public bool AllowSorting { get; set; } = true;
     /// <summary>Shows the table view's per-column filter bar.</summary>
     [Parameter] public bool AllowFiltering { get; set; } = true;
@@ -161,12 +168,13 @@ public partial class SQLTableControl : IDisposable
     /// <summary>Applies a search text: a row stays when every word appears in one of its values.</summary>
     public Task SearchAsync(string? text)
     {
-        var next = text?.Trim() ?? "";
-        if (string.Equals(next, _search, StringComparison.Ordinal)) return Task.CompletedTask;
-        _search = next;
-        ApplySearch();
-        RecordControlAction("Search", null, $"Rows={_viewRows.Count}");
-        StateHasChanged();
+        // Text set by the host replaces whatever the box holds.
+        if (ApplySearchText(text))
+        {
+            CancelPendingSearch();
+            _searchBoxGeneration++;
+            StateHasChanged();
+        }
         return Task.CompletedTask;
     }
 
@@ -203,6 +211,7 @@ public partial class SQLTableControl : IDisposable
         _cancel?.Cancel();
         _cancel?.Dispose();
         _cancel = null;
+        CancelPendingSearch();
     }
 
     private FlexControlLocation ChildLocation => GetOrCreateChildLocation("SQLTableControl", () => ResolveControlIdentifier() ?? "SqlTable");
@@ -444,7 +453,103 @@ public partial class SQLTableControl : IDisposable
 
     // ── Search ──────────────────────────────────────────────────────
 
-    private Task OnSearchAsync(string? text) => SearchAsync(text);
+    private const int SearchDelayMs = 300;
+
+    private int _searchBoxGeneration;   // part of the box's @key: a bump seeds it again from the applied search
+    private string? _pendingSearch;
+    private CancellationTokenSource? _searchDelay;
+
+    private TextBoxTypingBehavior SearchBoxTypingBehavior =>
+        SearchAsYouType ? TextBoxTypingBehavior.ServerBacked : TextBoxTypingBehavior.ClientBuffered;
+
+    /// <summary>Applies the text; false when it is the search already applied.</summary>
+    private bool ApplySearchText(string? text)
+    {
+        var next = text?.Trim() ?? "";
+        if (string.Equals(next, _search, StringComparison.Ordinal)) return false;
+        _search = next;
+        ApplySearch();
+        RecordControlAction("Search", null, $"Rows={_viewRows.Count}");
+        return true;
+    }
+
+    // The box's own text: applied without touching the box, which keeps what the user typed.
+    private Task ApplyBoxTextAsync(string? text)
+    {
+        if (ApplySearchText(text)) StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    // Search as you type: each input reports the text without a render; the search applies once
+    // typing pauses, or at once on Enter, Tab or leaving the box.
+    private (int Version, int Generation, Action<string?> Typed)? _searchBoxTyped;
+    private Action<string?>? SearchBoxTyped
+    {
+        get
+        {
+            if (!SearchAsYouType) return null;
+            var (version, generation) = (_resultVersion, _searchBoxGeneration);
+            if (_searchBoxTyped is { } cached && cached.Version == version && cached.Generation == generation)
+                return cached.Typed;
+            // A box that a new result or a host's SearchAsync replaced can still report a late input.
+            Action<string?> typed = text =>
+            {
+                if (version != _resultVersion || generation != _searchBoxGeneration) return;
+                _pendingSearch = text ?? "";
+                _ = ApplySearchAfterDelayAsync();
+            };
+            _searchBoxTyped = (version, generation, typed);
+            return typed;
+        }
+    }
+
+    private async Task ApplySearchAfterDelayAsync()
+    {
+        _searchDelay?.Cancel();
+        var delay = _searchDelay = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(SearchDelayMs, delay.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;     // a newer key, or Enter / Tab / leaving the box, owns the search
+        }
+        if (ReferenceEquals(delay, _searchDelay))
+            await InvokeAsync(ApplyPendingSearchAsync);
+    }
+
+    private Task ApplyPendingSearchAsync()
+    {
+        var text = _pendingSearch;
+        CancelPendingSearch();
+        return text == null ? Task.CompletedTask : ApplyBoxTextAsync(text);
+    }
+
+    private void CancelPendingSearch()
+    {
+        _searchDelay?.Cancel();
+        _searchDelay = null;
+        _pendingSearch = null;
+    }
+
+    // Search on commit: the box hands over its text on Enter, Tab or leaving it.
+    private EventCallback<string?>? _searchBoxCommitted;
+    private EventCallback<string?> SearchBoxCommitted => SearchAsYouType ? default
+        : _searchBoxCommitted ??= NonRenderingEventHandler.Create<string?>(ApplyBoxTextAsync);
+
+    // On commit the handler only switches the box's commit keys on; as you type it applies the text at once.
+    private static readonly EventCallback<KeyboardEventArgs> SearchCommitKeyDown =
+        NonRenderingEventHandler.Create<KeyboardEventArgs>(_ => { });
+    private EventCallback<KeyboardEventArgs>? _searchBoxKeyDown;
+    private EventCallback<KeyboardEventArgs> SearchBoxKeyDown => !SearchAsYouType ? SearchCommitKeyDown
+        : _searchBoxKeyDown ??= NonRenderingEventHandler.Create<KeyboardEventArgs>(
+            e => !e.AltKey && !e.CtrlKey && !e.MetaKey && !e.IsComposing && e.Key is "Enter" or "NumpadEnter" or "Tab"
+                ? ApplyPendingSearchAsync() : Task.CompletedTask);
+
+    private EventCallback? _searchBoxLeft;
+    private EventCallback SearchBoxLeft => !SearchAsYouType ? default
+        : _searchBoxLeft ??= new EventCallback(null, (Func<Task>)ApplyPendingSearchAsync);
 
     private void ApplySearch()
     {

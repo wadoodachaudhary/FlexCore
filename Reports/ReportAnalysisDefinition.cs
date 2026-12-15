@@ -303,6 +303,7 @@ public sealed partial class ReportAnalysisDefinition
             || template.Width is <= 0 or > 100000 || template.Height is <= 0 or > 100000
             || template.CellWidth is < 0 or > 100000 || template.CellHeight is < 0 or > 100000
             || template.PaddingX is < 0 or > 10000 || template.PaddingY is < 0 or > 10000 || template.Style.Conditions.Count > 64)
+            || native.HasUnsupportedTextRotation
             || native.ColumnSubtotalCaptions.Count > 6 || native.ColumnSubtotalCaptions.Any(caption => caption.Level < 1 || caption.Level > ColumnFields.Count
                 || caption.Text.Length > 4096 || caption.Style.Conditions.Count > 64)))
             return "Native cross-tab cell templates exceed their supported bounds.";

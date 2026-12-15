@@ -29,7 +29,19 @@
 
 .fx-sqltable-search ::deep input {
     width: 100%;
+    padding: 4px 8px;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    line-height: 16px;
     box-sizing: border-box;
+    background: #fff;
+    color: #000;
+}
+
+.fx-sqltable-search ::deep input:focus {
+    outline: 0;
+    border-color: #7f9db9;
 }
 
 .fx-sqltable-count {
