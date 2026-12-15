@@ -1,4 +1,6 @@
-# Local work tracking
+# Local work tracking (FlexCore.WorkTracking)
+
+A separate project, `FlexCore.WorkTracking/FlexCore.WorkTracking.csproj`, so the FlexCore package carries no SQLite dependency. Reference it beside FlexCore to use these types; the namespace stays `Fx.ControlKit.WorkTracking`.
 
 `LocalWorkBoardStore` persists a Feature → Epic → Story → Task tree in a host-selected SQLite database and private JSON folders. `WorkBoardControl` uses the existing Kanban control and shared inputs to show a searchable hierarchy and task lanes. Hosts supply source analysis, permissions, worker execution and the meaning of acceptance evidence; no application-specific names or behavior belong here.
 

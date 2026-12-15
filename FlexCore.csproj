@@ -14,6 +14,9 @@
     <!-- FlexCore.Migration holds the migration tooling (converter shell, program preview, artifact viewers,
          Crystal samples pack); it is never packed with FlexCore. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);FlexCore.Migration/**</DefaultItemExcludes>
+    <!-- FlexCore.WorkTracking holds the local work boards and their SQLite dependency; it is never packed
+         with FlexCore. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);FlexCore.WorkTracking/**</DefaultItemExcludes>
     <!-- Namespace and CSS prefix are unchanged from FlexCore — only the
          project / assembly / package name changes here. Source code stays
          under Fx.ControlKit.* so consumer code does not need any edits. -->
@@ -73,7 +76,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
     <PackageReference Include="Ical.Net" Version="5.2.3" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
     <PackageReference Include="AngleSharp" Version="1.8.1" />
