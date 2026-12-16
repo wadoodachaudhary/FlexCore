@@ -6,6 +6,10 @@
 }
 
 .fx-adopt-kpi-strip {
+    /* The compact card: square corners and uppercase labels */
+    --fx-kpi-radius: 3px;
+    --fx-kpi-label-transform: uppercase;
+    --fx-kpi-spark-max: 88px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
     gap: 8px;

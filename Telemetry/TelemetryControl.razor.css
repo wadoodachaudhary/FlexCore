@@ -1,10 +1,4 @@
-/* ── FlexKit TelemetryControl Theme System ──────────────────────────────────
- * 1. VB Classic (fx-tel-theme-vb) — DEFAULT Windows / VB6 desktop chrome
- * 2. Grafana Dark (fx-tel-theme-grafana) — Observability dark canvas
- * 3. Modern Light (fx-tel-theme-light) — Clean light analytics sheet
- * Uses ::deep so sub-controls (LogControl, ControlActivityControl, SqlTelemetryControl)
- * and host AdditionalTabs inherit identical styling automatically.
- * ─────────────────────────────────────────────────────────────────────────── */
+/* Themes: VB Classic (the default), Grafana Dark and Modern Light. ::deep reaches the nested controls and the host's own tabs. */
 
 .fx-tel-shell.fx-tel-theme-vb {
     --fx-tel-bg: #ece9d8;
@@ -70,6 +64,15 @@
 }
 
 .fx-tel-shell {
+    --fx-gauge-track: var(--fx-tel-border, #e2e8f0);
+    /* Charts follow the theme. */
+    --fx-chart-axis-color: var(--fx-tel-muted, #6b7280);
+    --fx-chart-axis-title-color: var(--fx-tel-text, #374151);
+    --fx-chart-value-color: var(--fx-tel-text, #374151);
+    --fx-chart-grid-color: var(--fx-tel-border, #e5e7eb);
+    --fx-chart-zero-color: var(--fx-tel-muted, #9ca3af);
+    /* Gaps between chart parts */
+    --fx-chart-surface: var(--fx-tel-surface, #ffffff);
     --fx-tel-card-bg: var(--fx-tel-surface);
     --fx-tel-subbar-bg: var(--fx-tel-surface-alt);
     display: flex;
@@ -94,7 +97,7 @@
     border: 1px solid var(--fx-tel-border);
 }
 
-/* ── Toolbar & Global Filter Strip ─────────────────────────────────────────── */
+/* Toolbar and filters */
 .fx-tel-toolbar-trailing {
     display: flex;
     align-items: center;
@@ -192,7 +195,7 @@
     overflow: hidden;
 }
 
-/* ── Shared Layout Panes (inherited by sub-controls and custom tabs) ──────── */
+/* Shared panes */
 ::deep .fx-tel-scroll-pane {
     flex: 1 1 auto;
     min-height: 0;
@@ -231,7 +234,7 @@
     border-radius: 4px;
 }
 
-/* ── Subbars & Classic/Grafana Toggle Pills ───────────────────────────────── */
+/* Subbars and pills */
 ::deep .fx-tel-subbar {
     display: flex;
     align-items: center;
@@ -295,7 +298,7 @@
     border-bottom: 1px solid #ffffff;
 }
 
-/* Grafana Dark Pills */
+/* Grafana Dark pills */
 .fx-tel-shell.fx-tel-theme-grafana ::deep .fx-tel-pill {
     font-size: 11px;
     padding: 2px 9px;
@@ -313,7 +316,7 @@
     border-color: #38bdf8;
 }
 
-/* Modern Light Pills */
+/* Modern Light pills */
 .fx-tel-shell.fx-tel-theme-light ::deep .fx-tel-pill {
     font-size: 11px;
     padding: 2px 9px;
@@ -331,7 +334,7 @@
     border-color: #1d4ed8;
 }
 
-/* ── KPI Strip & Cards ────────────────────────────────────────────────────── */
+/* KPI strip and cards */
 ::deep .fx-tel-kpi-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(150px, 1fr));
@@ -344,7 +347,7 @@
     }
 }
 
-/* VB Classic Card Chrome: Classic etched frame + Navy gradient title bar */
+/* VB Classic cards: etched frame, navy title bar */
 .fx-tel-shell.fx-tel-theme-vb ::deep .fx-card.fx-tel-card {
     background: #f7f6f0;
     color: #111111;
@@ -372,7 +375,7 @@
     font-weight: 700;
 }
 
-/* Grafana Dark Card Chrome */
+/* Grafana Dark cards */
 .fx-tel-shell.fx-tel-theme-grafana ::deep .fx-card.fx-tel-card {
     background: #111827;
     color: #e2e8f0;
@@ -401,7 +404,7 @@
 .fx-tel-shell.fx-tel-theme-grafana ::deep .fx-tel-accent-amber { border-top: 2px solid #f59e0b !important; }
 .fx-tel-shell.fx-tel-theme-grafana ::deep .fx-tel-accent-rose { border-top: 2px solid #f43f5e !important; }
 
-/* Grafana Dark Grid & Toolbar overrides */
+/* Grafana Dark grid and toolbar */
 .fx-tel-shell.fx-tel-theme-grafana ::deep .fx-toolbar {
     background: #111827;
     border-bottom: 1px solid #1e293b;
@@ -442,7 +445,7 @@
     color: var(--fx-tel-muted);
 }
 
-/* ── Charts & Hero Rows ───────────────────────────────────────────────────── */
+/* Charts and hero rows */
 .fx-tel-hero-row {
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;

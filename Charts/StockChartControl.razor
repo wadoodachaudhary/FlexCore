@@ -2,24 +2,34 @@
 @inherits FlexControlBase
 <div class="fx-stock-chart @CssClass" id="@Id" style="@ResolvedStyle" @attributes="AdditionalAttributes">
     <ToolbarControl ShowCaptionsToggle="false">
-        <DatePickerControl Value="@_start" ValueChanged="SetStartAsync" MinDate="@First" MaxDate="@_end" Enabled="@Enabled" AriaLabel="Stock chart start date" />
-        <DatePickerControl Value="@_end" ValueChanged="SetEndAsync" MinDate="@_start" MaxDate="@Last" Enabled="@Enabled" AriaLabel="Stock chart end date" />
-        <ButtonControl Disabled="@(!Enabled || _points.Length==0)" OnClick="()=>ZoomAsync(.5)">Zoom in</ButtonControl>
-        <ButtonControl Disabled="@(!Enabled || _points.Length==0)" OnClick="()=>ZoomAsync(2)">Zoom out</ButtonControl>
-        <ButtonControl Disabled="@(!Enabled || _start<=First)" OnClick="()=>PanAsync(-1)">Earlier</ButtonControl>
-        <ButtonControl Disabled="@(!Enabled || _end>=Last)" OnClick="()=>PanAsync(1)">Later</ButtonControl>
-        <ButtonControl Disabled="@(!Enabled || _points.Length==0)" OnClick="()=>SetRangeAsync(First,Last)">All</ButtonControl>
+        <DatePickerControl Value="@_start" ValueChanged="SetStartAsync" MinDate="@First" MaxDate="@_end" Enabled="@Enabled" AriaLabel="@W.StartDate" />
+        <DatePickerControl Value="@_end" ValueChanged="SetEndAsync" MinDate="@_start" MaxDate="@Last" Enabled="@Enabled" AriaLabel="@W.EndDate" />
+        <ButtonControl Disabled="@(!Enabled || _points.Length==0)" OnClick="()=>ZoomAsync(.5)">@W.ZoomIn</ButtonControl>
+        <ButtonControl Disabled="@(!Enabled || _points.Length==0)" OnClick="()=>ZoomAsync(2)">@W.ZoomOut</ButtonControl>
+        <ButtonControl Disabled="@(!Enabled || _start<=First)" OnClick="()=>PanAsync(-1)">@W.Earlier</ButtonControl>
+        <ButtonControl Disabled="@(!Enabled || _end>=Last)" OnClick="()=>PanAsync(1)">@W.Later</ButtonControl>
+        @foreach(var period in Periods)
+        {
+            var choice=period;
+            <ButtonControl Disabled="@(!Enabled || _points.Length==0)" OnClick="()=>SetPeriodAsync(choice)" aria-pressed="@(IsCurrent(choice)?"true":"false")" title="@PeriodTitle(choice)">@choice.Label</ButtonControl>
+        }
+        <ButtonControl Disabled="@(!Enabled || _points.Length==0)" OnClick="()=>SetRangeAsync(First,Last)">@W.All</ButtonControl>
     </ToolbarControl>
-    @if(_points.Length==0){<div role="status">No financial data.</div>}
+    @if(_points.Length==0){<div role="status">@W.NoFinancialData</div>}
     else
     {
         <ChartControl Type="@Type" Series="@VisibleSeries" Height="@Height" ValueFormat="@ValueFormat" ColorPalette="@ColorPalette" UpColor="@UpColor" DownColor="@DownColor" ShowTooltips="@ShowTooltips" />
-        @if(ShowNavigator)
+        @if(ShowNavigator&&_points.Length>1)
         {
-            <div class="fx-stock-navigator" aria-label="Financial navigator">
-                <ChartControl Type="ChartType.Line" Series="@NavigatorSeries" Height="90px" ShowAxisLabels="false" ShowValues="false" ColorPalette="@ColorPalette" ShowTooltips="@ShowTooltips" />
-                <label>Start <SliderControl Min="0" Max="@(_points.Length-1)" Value="@StartIndex" ValueChanged="i=>SetStartAsync(_points[(int)i].DateValue)" ShowValue="false" Disabled="@(!Enabled)" aria-label="Navigator start" /></label>
-                <label>End <SliderControl Min="0" Max="@(_points.Length-1)" Value="@EndIndex" ValueChanged="i=>SetEndAsync(_points[(int)i].DateValue)" ShowValue="false" Disabled="@(!Enabled)" aria-label="Navigator end" /></label>
+            @* Closing prices with the hidden part shaded. The two range sliders lie on top as its handles. *@
+            <div class="fx-stock-navigator @(StartIndex==EndIndex&&EndIndex==_points.Length-1?"fx-stock-nav-start-top":"")" role="group" aria-label="@W.DateRangeNavigator">
+                <svg class="fx-stock-nav-chart" viewBox="0 0 @N(_points.Length-1) 100" preserveAspectRatio="none" aria-hidden="true">
+                    <polyline points="@NavigatorLine" fill="none" stroke="@NavigatorColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                    <rect class="fx-stock-nav-out" x="0" y="0" width="@N(StartIndex)" height="100" />
+                    <rect class="fx-stock-nav-out" x="@N(EndIndex)" y="0" width="@N(_points.Length-1-EndIndex)" height="100" />
+                </svg>
+                <SliderControl Min="0" Max="@(_points.Length-1)" Value="@StartIndex" ValueChanged="i=>SetStartAsync(_points[(int)i].DateValue)" ShowValue="false" Disabled="@(!Enabled)" aria-label="@W.NavigatorStart" />
+                <SliderControl Min="0" Max="@(_points.Length-1)" Value="@EndIndex" ValueChanged="i=>SetEndAsync(_points[(int)i].DateValue)" ShowValue="false" Disabled="@(!Enabled)" aria-label="@W.NavigatorEnd" />
             </div>
         }
     }
@@ -33,12 +43,17 @@
     [Parameter] public string Height {get;set;}="340px";
     [Parameter] public string ValueFormat {get;set;}="N2";
     [Parameter] public bool ShowNavigator {get;set;}=true;
-    // Colours (2026-10-31), handed to the inner charts: the palette to both (the navigator's line takes entry 0), rise and fall to the price chart.
+    /// <summary>Period buttons for the toolbar, for example <c>StockChartPeriod.Standard</c>. Each shows the last stretch of the
+    /// data.</summary>
+    [Parameter] public IReadOnlyList<StockChartPeriod> Periods {get;set;}=Array.Empty<StockChartPeriod>();
+    // The first color also draws the navigator's line.
     [Parameter] public string[]? ColorPalette {get;set;}
     [Parameter] public string? UpColor {get;set;}
     [Parameter] public string? DownColor {get;set;}
-    // Tooltips, handed to both inner charts: false leaves the price chart and the navigator without hover handlers.
     [Parameter] public bool ShowTooltips {get;set;}=true;
+    // The period tooltips stay English.
+    [CascadingParameter(Name=ChartSettings.CascadeName)] private ChartSettings? CascadedSettings {get;set;}
+    private ChartWords W=>CascadedSettings?.Words??ChartWords.English;
     private ChartDataPoint[] _points=[];
     private DateTime? _start,_end,_lastStart,_lastEnd;
     private bool _initialized;
@@ -47,7 +62,31 @@
     private int StartIndex=>Math.Max(0,Array.FindIndex(_points,p=>p.DateValue>=_start));
     private int EndIndex=>Math.Max(0,Array.FindLastIndex(_points,p=>p.DateValue<=_end));
     private List<ChartSeries> VisibleSeries=>[new("Price",Type,_points.Where(p=>p.DateValue>=_start&&p.DateValue<=_end))];
-    private List<ChartSeries> NavigatorSeries=>[new("Close",ChartType.Line,_points.Select(p=>new ChartDataPoint(p.Label,p.Close){DateValue=p.DateValue}))];
+    private string NavigatorColor=>ColorPalette is {Length:>0}&&!string.IsNullOrEmpty(ColorPalette[0])?ColorPalette[0]:"#2563eb";
+    private static string N(double value)=>value.ToString("0.###",System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>8 units clear of the top and the bottom.</summary>
+    private string NavigatorLine
+    {
+        get
+        {
+            var low=_points.Min(p=>p.Close);var high=_points.Max(p=>p.Close);var span=high>low?high-low:1;
+            return string.Join(" ",_points.Select((p,i)=>$"{i},{N(92-(p.Close-low)/span*84)}"));
+        }
+    }
+    private DateTime PeriodStart(StockChartPeriod period)=>period.YearToDate?new DateTime(Last!.Value.Year,1,1):Last!.Value.AddMonths(-Math.Min(Math.Max(1,period.Months),(Last!.Value.Year-1)*12+Last!.Value.Month-1));
+    private StockChartPeriod? CurrentPeriod=>Last==null||_end!=Last?null:Periods.FirstOrDefault(period=>PeriodStart(period)>=First&&_start==PeriodStart(period));
+    private bool IsCurrent(StockChartPeriod period)=>ReferenceEquals(period,CurrentPeriod);
+    private static string PeriodTitle(StockChartPeriod period)
+    {
+        var months=Math.Max(1,period.Months);
+        return period.YearToDate?"Year to date":months==1?"Last month":months%12==0?(months==12?"Last year":$"Last {months/12} years"):$"Last {months} months";
+    }
+    /// <summary>Shows a period that ends at the last date of the data.</summary>
+    public Task SetPeriodAsync(StockChartPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        return Last==null?Task.CompletedTask:SetRangeAsync(PeriodStart(period),Last);
+    }
     protected override void OnParametersSet()
     {
         if(Type is not (ChartType.Candlestick or ChartType.Ohlc or ChartType.HighLow))throw new ArgumentException("StockChart Type must be Candlestick, Ohlc or HighLow.");

@@ -1,12 +1,33 @@
 .fx-gantt{min-width:0}.fx-gantt-error{color:var(--fx-danger,#b42318);padding:8px}
 .fx-gantt ::deep .fx-gantt-tree td{height:34px;box-sizing:border-box;padding-top:0;padding-bottom:0}
 .fx-gantt ::deep .fx-gantt-tree td:has(.fx-gantt-timeline){padding:0;overflow:visible}
-.fx-gantt-axis{position:relative;height:28px}.fx-gantt-axis span{position:absolute;top:5px;font-size:11px}
+.fx-gantt ::deep .fx-gantt-tree th:has(.fx-gantt-axis){padding-left:0;padding-right:0}
+.fx-gantt-axis{position:relative;height:40px}.fx-gantt-axis span{position:absolute;font-size:11px;white-space:nowrap}
+.fx-gantt-axis-month{top:3px;padding-left:4px;font-weight:600}.fx-gantt-axis-day{top:22px;padding-left:4px}
+.fx-gantt-axis .fx-gantt-marker-label{top:21px;transform:translateX(-50%);z-index:1;padding:0 5px;border-radius:3px;font-size:10px;line-height:16px;color:#fff;background:var(--fx-gantt-marker,#e11d48)}
+.fx-gantt-marker{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;z-index:1;pointer-events:none;background:var(--fx-gantt-marker,#e11d48)}
 .fx-gantt-timeline{height:34px;position:relative;background-image:linear-gradient(to right,#e2e8f0 1px,transparent 1px)}
 .fx-gantt-task{position:absolute;top:7px;height:20px;min-width:6px;border-radius:3px;z-index:2}
-.fx-gantt-task ::deep .fx-gantt-move{background:transparent;border:0;color:white;width:100%;min-width:0;height:20px;padding:0 8px;display:block;overflow:hidden;cursor:grab}
-.fx-gantt-progress{position:absolute;inset:0 auto 0 0;background:#0003;pointer-events:none}.fx-gantt-bar-label{position:relative;font-size:11px;white-space:nowrap}
-.fx-gantt-task ::deep .fx-gantt-resize{position:absolute;top:0;width:7px;min-width:0;height:20px;padding:0;border:0;background:#ffffff60;color:transparent;cursor:ew-resize}
+.fx-gantt-task ::deep .fx-gantt-move{background:transparent;border:0;color:white;width:100%;min-width:0;height:20px;padding:0 8px;display:block;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:grab}
+.fx-gantt-task ::deep .fx-gantt-move:disabled{opacity:1;cursor:default}
+.fx-gantt-task ::deep .fx-gantt-move:hover:not(:disabled),.fx-gantt-task ::deep .fx-gantt-move:active:not(:disabled){background:transparent;border:0}
+.fx-gantt-progress{position:absolute;inset:0 auto 0 0;background:#0f172a4d;border-right:1px solid #0f172a66;box-sizing:border-box;pointer-events:none}.fx-gantt-bar-label{position:relative;font-size:11px;white-space:nowrap}
+.fx-gantt-task ::deep .fx-gantt-resize{position:absolute;top:0;width:7px;min-width:0;height:20px;padding:0;border:0;background:#ffffff60;color:transparent;cursor:ew-resize;opacity:0}
+.fx-gantt-task:hover ::deep .fx-gantt-resize,.fx-gantt-task ::deep .fx-gantt-resize:focus-visible{opacity:1}
+.fx-gantt-milestone{width:14px;height:14px;top:10px;min-width:0;border-radius:0;background:transparent}
+.fx-gantt-milestone::before{content:"";position:absolute;inset:1px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+.fx-gantt-milestone ::deep .fx-gantt-move{position:absolute;inset:0;width:14px;height:14px;padding:0;overflow:visible;color:var(--fx-gantt-milestone-text,#334155)}
+.fx-gantt-milestone .fx-gantt-bar-label{position:absolute;left:20px;top:-1px}
+.fx-gantt-label-beside ::deep .fx-gantt-move{overflow:visible;padding:0}
+.fx-gantt-label-beside .fx-gantt-bar-label{position:absolute;left:calc(100% + 12px);top:2px;color:var(--fx-gantt-milestone-text,#334155)}
 .fx-gantt-task ::deep .start{left:0}.fx-gantt-task ::deep .end{right:0}
 .fx-gantt ::deep .fx-gantt-links{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:1}
+/* The Task column stays in view over the bars (z-index 2). Collapsed borders belong to the table and would let the links show through. */
+.fx-gantt ::deep .fx-gantt-tree tbody [data-tree-frozen]{z-index:3}
+.fx-gantt ::deep .fx-gantt-tree .fx-treegrid-table{border-collapse:separate;border-spacing:0}
+@media (max-width:560px){
+    .fx-gantt ::deep .fx-gantt-tree [data-tree-field="Title"]{width:150px!important;min-width:150px!important;max-width:150px}
+    .fx-gantt ::deep .fx-toolbar-items{gap:4px}
+    .fx-gantt ::deep .fx-toolbar-items>.fx-button{min-width:0;padding-inline:10px}
+}
 .fx-gantt-drag-surface{position:fixed;inset:0;z-index:2000;cursor:grabbing}

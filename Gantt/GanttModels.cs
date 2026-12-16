@@ -12,6 +12,8 @@ public sealed class GanttTask
     [Display(Name="Parent task ID",Order=4)] public string? ParentId {get;set;}
     [Display(Name="Predecessor task IDs (comma-separated)",Order=5)] public string Predecessors {get;set;}="";
     [Display(AutoGenerateField=false)] public string Color {get;set;}="#2563eb";
+    /// <summary>True when the task has no duration. It is drawn as a diamond.</summary>
+    [Display(AutoGenerateField=false)] public bool IsMilestone=>End<=Start;
     public GanttTask Clone()=>(GanttTask)MemberwiseClone();
     internal string[] PredecessorIds=>Predecessors.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
 }
@@ -21,6 +23,17 @@ public sealed class GanttTaskChangingArgs
     public GanttTask? Previous {get;init;}
     public required GanttTask Task {get;init;}
     public bool Cancel {get;set;}
+}
+/// <summary>Raised when a change is not stored, because a check refused it or a TaskChanging handler canceled it.</summary>
+public sealed class GanttTaskChangeRejectedArgs
+{
+    public required GanttChangeAction Action {get;init;}
+    public GanttTask? Previous {get;init;}
+    public required GanttTask Task {get;init;}
+    /// <summary>The message shown to the user, or null when a handler canceled the change.</summary>
+    public string? Message {get;init;}
+    /// <summary>True when a TaskChanging handler canceled the change.</summary>
+    public bool Canceled {get;init;}
 }
 internal static class GanttSchedule
 {

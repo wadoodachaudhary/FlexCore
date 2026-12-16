@@ -1,22 +1,60 @@
 @namespace Fx.ControlKit.Charts
 @inherits FlexControlBase
-<div class="fx-gauge @CssClass" style="@($"position:relative;{ResolvedStyle}")" id="@Id" role="meter" aria-label="@AriaLabel" aria-valuenow="@Math.Clamp(Value,Min,Max)" aria-valuemin="@Min" aria-valuemax="@Max" @attributes="AdditionalAttributes">
-    <ChartControl Type="@GaugeType" GaugeCircular="@IsCircular" GaugeValue="@Value" GaugeMin="@Min" GaugeMax="@Max" GaugeRanges="@Ranges" GaugePointers="@Pointers" GaugeTickCount="@TickCount" GaugeShowValue="@(ValueTemplate==null)" GaugeLabelFormat="@LabelFormat" ValueFormat="@ValueFormat" ColorPalette="@(new[]{Color})" Height="@Height" />
-    @if(ValueTemplate!=null){<div class="fx-gauge-value-template" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">@ValueTemplate(new(Value,Min,Max))</div>}
+<div class="fx-gauge @CssClass" style="@($"position:relative;{ResolvedStyle}")" id="@Id" role="meter" aria-label="@UsedAriaLabel" aria-valuenow="@Math.Clamp(Value,Min,Max)" aria-valuemin="@Min" aria-valuemax="@Max" aria-valuetext="@ValueText" @attributes="AdditionalAttributes">
+    <ChartControl Type="@GaugeType" GaugeCircular="@IsCircular" GaugeValue="@Value" GaugeMin="@Min" GaugeMax="@Max" GaugeRanges="@Ranges" GaugePointers="@Pointers" GaugeTickCount="@TickCount" GaugeMinorTickCount="@MinorTickCount" GaugeShowValue="@(ValueTemplate==null)" GaugeLabelFormat="@UsedLabelFormat" ValueFormat="@UsedValueFormat" ColorPalette="@(new[]{Color})" Height="@Height" DataTable="@ChartDataTable.None" />
+    @if(ValueTemplate!=null)
+    {
+        @* The template sits where the value is printed: in a square as wide as the smaller of width and Height, or on the linear gauge 29
+           px above the middle. *@
+        if(GaugeType==ChartType.LinearGauge){<div class="fx-gauge-value-template" style="position:absolute;left:50%;top:calc(50% - 29px);transform:translate(-50%,-50%)">@ValueTemplate(new(Value,Min,Max))</div>}
+        else{<div style="@($"position:absolute;left:50%;top:50%;width:min(100%,{Height??"260px"});aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none")"><div class="fx-gauge-value-template" style="@($"position:absolute;left:50%;top:{(HasNeedle?"77.3%":"50%")};transform:translate(-50%,-50%);pointer-events:auto")">@ValueTemplate(new(Value,Min,Max))</div></div>}
+    }
 </div>
 @code {
     protected virtual ChartType GaugeType=>ChartType.Gauge;
     protected virtual bool IsCircular=>false;
+    /// <summary>The hub covers the center, so the template goes below it.</summary>
+    private bool HasNeedle=>GaugeType==ChartType.RadialGauge||GaugeType==ChartType.Gauge&&!IsCircular;
+    /// <summary>Announced as aria-valuetext: the value, then the label of its range.</summary>
+    private string ValueText
+    {
+        get
+        {
+            var value=Math.Clamp(Value,Min,Max);
+            var text=Value.ToString(UsedValueFormat,CascadedSettings?.Culture??System.Globalization.CultureInfo.CurrentCulture);   // not clamped, as printed on the gauge
+            var label=GaugeBands.At(Ranges,value)?.Label;
+            return label is null?text:$"{text}, {label}";
+        }
+    }
     [Parameter] public double Value {get;set;}
     [Parameter] public double Min {get;set;}
     [Parameter] public double Max {get;set;}=100;
+    /// <summary>Colored bands beside the track, gray without a Color. From must not be above To.</summary>
     [Parameter] public IReadOnlyList<GaugeRange> Ranges {get;set;}=Array.Empty<GaugeRange>();
     [Parameter] public IReadOnlyList<GaugePointer> Pointers {get;set;}=Array.Empty<GaugePointer>();
     [Parameter] public string Color {get;set;}="#2563eb";
     [Parameter] public int TickCount {get;set;}=5;
+    /// <summary>Short ticks without a label between two labeled ones.</summary>
+    [Parameter] public int MinorTickCount {get;set;}
+    /// <summary>Format of the tick labels. A format that does not fit a number is ignored.</summary>
     [Parameter] public string LabelFormat {get;set;}="0";
+    /// <summary>Format of the value. A format that does not fit a number is ignored.</summary>
     [Parameter] public string ValueFormat {get;set;}="0.##";
-    [Parameter] public string Height {get;set;}="260px";
+    // The same fallback as in the chart, so the spoken value matches the printed one.
+    private string UsedLabelFormat=>ChartControl.FormatAccepted(LabelFormat)?LabelFormat:"0";
+    private string UsedValueFormat=>ChartControl.FormatAccepted(ValueFormat)?ValueFormat:"0.##";
+    /// <summary>Height of the drawing. Unset: 260px, or 96px for the linear gauge.</summary>
+    [Parameter] public string? Height {get;set;}
+    /// <summary>The accessible name. Unset: the Gauge word of the cascaded <see cref="ChartSettings"/>, else "Gauge".</summary>
     [Parameter] public string AriaLabel {get;set;}="Gauge";
+    [CascadingParameter(Name=ChartSettings.CascadeName)] private ChartSettings? CascadedSettings {get;set;}
+    private bool _ariaLabelSet;
+    /// <summary>Records whether the caller sets AriaLabel, as a set value wins over the words.</summary>
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        _ariaLabelSet=parameters.TryGetValue<string>(nameof(AriaLabel),out _);
+        return base.SetParametersAsync(parameters);
+    }
+    private string UsedAriaLabel=>_ariaLabelSet||CascadedSettings?.Words is not {} words?AriaLabel:words.Gauge;
     [Parameter] public RenderFragment<GaugeValueContext>? ValueTemplate {get;set;}
 }

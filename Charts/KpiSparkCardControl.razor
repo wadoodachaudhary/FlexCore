@@ -2,31 +2,34 @@
 @inherits Fx.ControlKit.FlexControlBase
 @using System.Globalization
 
-<div class="fx-kpi-spark @CssClass" style="border-top-color:@AccentColor; @ResolvedStyle" @attributes="AdditionalAttributes">
+<div class="fx-kpi-spark @(SparklineBelow ? "fx-kpi-spark-stack" : null) @CssClass" style="border-top-color:@Accent; @ResolvedStyle" @attributes="AdditionalAttributes">
     <div class="fx-kpi-spark-top">
         <span class="fx-kpi-spark-label">@Label</span>
-        @if (DeltaPercent.HasValue)
+        @if (DeltaPercent.HasValue || !string.IsNullOrWhiteSpace(DeltaText))
         {
-            var d = DeltaPercent.Value;
+            var d = DeltaPercent ?? 0;
             bool isPositive = d > 0.05;
             bool isNegative = d < -0.05;
             bool isGood = InvertDeltaColors ? isNegative : isPositive;
             bool isBad = InvertDeltaColors ? isPositive : isNegative;
             string cls = isGood ? "fx-kpi-delta-good" : (isBad ? "fx-kpi-delta-bad" : "fx-kpi-delta-flat");
-            string arrow = isPositive ? "▲ +" : (isNegative ? "▼ " : "— ");
-            <span class="fx-kpi-spark-delta @cls" title="Change vs. prior period">
-                @arrow@(d.ToString("0.0", CultureInfo.InvariantCulture))%
+            string arrow = isPositive ? "▲ " : (isNegative ? "▼ " : (DeltaPercent.HasValue ? "— " : ""));
+            <span class="fx-kpi-spark-delta @cls" title="@DeltaTitle">
+                <span aria-hidden="true">@arrow</span>@(string.IsNullOrWhiteSpace(DeltaText) ? (isPositive ? "+" : "") + (isPositive || isNegative ? d : 0).ToString("0.0", NumberCulture) + "%" : DeltaText)
             </span>
         }
     </div>
 
     <div class="fx-kpi-spark-mid">
-        <div class="fx-kpi-spark-val">@ValueText</div>
+        <div class="fx-kpi-spark-val">@ValueText@if (!string.IsNullOrWhiteSpace(Unit)){<span class="fx-kpi-spark-unit">@Unit</span>}</div>
         @if (SparklineValues is { Count: >= 2 })
         {
-            <svg class="fx-kpi-spark-svg" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true">
-                <polygon points="@BuildAreaPoints(SparklineValues)" fill="@AccentColor" fill-opacity="0.16" />
-                <polyline points="@BuildLinePoints(SparklineValues)" fill="none" stroke="@AccentColor" stroke-width="1.75" />
+            var last = LastPoint(SparklineValues);
+            <svg class="fx-kpi-spark-svg" viewBox="0 0 96 28" preserveAspectRatio="none" role="@(SparklineLabel is null ? null : "img")" aria-label="@SparklineLabel" aria-hidden="@(SparklineLabel is null ? "true" : null)">
+                <polygon points="@BuildAreaPoints(SparklineValues)" fill="@Accent" fill-opacity="0.16" />
+                <polyline points="@BuildLinePoints(SparklineValues)" fill="none" stroke="@Accent" stroke-width="1.75" vector-effect="non-scaling-stroke" />
+                @* A line of no length with round caps stays a round dot when the drawing stretches. *@
+                <line x1="@last.X" y1="@last.Y" x2="@last.X" y2="@last.Y" stroke="@Accent" stroke-width="5.5" stroke-linecap="round" vector-effect="non-scaling-stroke" />
             </svg>
         }
     </div>
@@ -34,9 +37,13 @@
     @if (TargetPercent.HasValue)
     {
         var pct = Math.Clamp(TargetPercent.Value, 0, 100);
-        <div class="fx-kpi-spark-target" title="Progress: @(pct.ToString("0.0", CultureInfo.InvariantCulture))%">
-            <div class="fx-kpi-spark-target-fill" style="width:@(pct.ToString("0.##", CultureInfo.InvariantCulture))%; background:@AccentColor;"></div>
+        <div class="fx-kpi-spark-target" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@(pct.ToString("0.#", CultureInfo.InvariantCulture))" aria-label="@(TargetLabel ?? "Progress")" title="@(TargetLabel ?? $"Progress: {pct.ToString("0.0", NumberCulture)}%")">
+            <div class="fx-kpi-spark-target-fill" style="width:@(pct.ToString("0.##", CultureInfo.InvariantCulture))%; background:@Accent;"></div>
         </div>
+        @if (!string.IsNullOrWhiteSpace(TargetLabel))
+        {
+            <div class="fx-kpi-spark-target-label">@TargetLabel</div>
+        }
     }
 
     @if (!string.IsNullOrWhiteSpace(SubText))
@@ -48,34 +55,72 @@
 @code {
     [Parameter] public string Label { get; set; } = string.Empty;
     [Parameter] public string ValueText { get; set; } = "0";
+    /// <summary>Small muted unit after <see cref="ValueText"/>, for example "ppm".</summary>
+    [Parameter] public string? Unit { get; set; }
     [Parameter] public string? SubText { get; set; }
+    /// <summary>Change in percent. Its sign picks the arrow and the color, and within 0.05 of zero it reads as flat.</summary>
     [Parameter] public double? DeltaPercent { get; set; }
+    /// <summary>Text of the change in place of the formatted <see cref="DeltaPercent"/>, which still picks the arrow and color.</summary>
+    [Parameter] public string? DeltaText { get; set; }
+    /// <summary>Tooltip of the change.</summary>
+    [Parameter] public string DeltaTitle { get; set; } = "Change vs. prior period";
     [Parameter] public bool InvertDeltaColors { get; set; }
     [Parameter] public IReadOnlyList<double>? SparklineValues { get; set; }
+    /// <summary>Text for screen readers. Unset: the sparkline is hidden from them.</summary>
+    [Parameter] public string? SparklineLabel { get; set; }
+    /// <summary>Puts the sparkline under the value at full width. False: beside the value while both fit.</summary>
+    [Parameter] public bool SparklineBelow { get; set; }
     [Parameter] public double? TargetPercent { get; set; }
-    [Parameter] public string AccentColor { get; set; } = "#0a246a";
+    /// <summary>Text under the target bar, also its accessible name.</summary>
+    [Parameter] public string? TargetLabel { get; set; }
+    /// <summary>Color of the top edge, sparkline and target bar. Unset: the theme's primary color.</summary>
+    [Parameter] public string? AccentColor { get; set; }
+    /// <summary>Culture of the change and the target tooltip. Unset: the <see cref="ChartSettings"/> culture, then the current culture.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Accent => string.IsNullOrWhiteSpace(AccentColor) ? "var(--fx-primary, #2563eb)" : AccentColor;
+    [CascadingParameter(Name = ChartSettings.CascadeName)] private ChartSettings? CascadedSettings { get; set; }
+    private CultureInfo NumberCulture => Culture ?? CascadedSettings?.Culture ?? CultureInfo.CurrentCulture;
 
     protected override void OnInitialized()
     {
         RegisterControlPresence();
     }
 
-    private static string BuildLinePoints(IReadOnlyList<double> pts)
+    private static (double Min, double Max) Bounds(IReadOnlyList<double> pts)
     {
         double min = pts.Min();
         double max = pts.Max();
         if (Math.Abs(max - min) < 0.0001) { min -= 1; max += 1; }
+        return (min, max);
+    }
 
+    private static (string X, string Y) Coordinates(IReadOnlyList<double> pts, int i, double min, double max)
+    {
+        // Ends at x 92, so the dot is not cut off.
+        double x = pts.Count > 1 ? 2.0 + (90.0 * i / (pts.Count - 1)) : 48.0;
+        double y = 24.0 - ((pts[i] - min) / (max - min) * 20.0);
+        return (x.ToString("0.#", CultureInfo.InvariantCulture), y.ToString("0.#", CultureInfo.InvariantCulture));
+    }
+
+    private static (string X, string Y) LastPoint(IReadOnlyList<double> pts)
+    {
+        var (min, max) = Bounds(pts);
+        return Coordinates(pts, pts.Count - 1, min, max);
+    }
+
+    private static string BuildLinePoints(IReadOnlyList<double> pts)
+    {
+        var (min, max) = Bounds(pts);
         var coords = new string[pts.Count];
         for (int i = 0; i < pts.Count; i++)
         {
-            double x = pts.Count > 1 ? 2.0 + (92.0 * i / (pts.Count - 1)) : 48.0;
-            double y = 25.0 - ((pts[i] - min) / (max - min) * 22.0);
-            coords[i] = $"{x.ToString("0.#", CultureInfo.InvariantCulture)},{y.ToString("0.#", CultureInfo.InvariantCulture)}";
+            var (x, y) = Coordinates(pts, i, min, max);
+            coords[i] = $"{x},{y}";
         }
         return string.Join(" ", coords);
     }
 
     private static string BuildAreaPoints(IReadOnlyList<double> pts) =>
-        $"2,27 {BuildLinePoints(pts)} 94,27";
+        $"2,27 {BuildLinePoints(pts)} 92,27";
 }

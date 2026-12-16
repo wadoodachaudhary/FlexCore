@@ -140,7 +140,7 @@
     opacity: 0.85;
 }
 
-/* Tooltip floating card faithful to the article */
+/* Tooltip */
 .fx-sunburst-tooltip {
     position: absolute;
     z-index: 1000;
@@ -223,4 +223,17 @@
     font-style: italic;
     border-top: 1px dashed rgba(255, 255, 255, 0.15);
     padding-top: 3px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    .fx-breadcrumb-btn,
+    .fx-sunburst-slice,
+    .fx-sunburst-center-circle {
+        transition: none;
+    }
+
+    .fx-sunburst-tooltip {
+        animation: none;
+    }
 }

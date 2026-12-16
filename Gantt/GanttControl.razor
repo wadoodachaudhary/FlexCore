@@ -3,9 +3,12 @@
 @using System.Globalization
 <div class="fx-gantt @CssClass" id="@Id" style="@ResolvedStyle" @attributes="AdditionalAttributes">
     <ToolbarControl ShowCaptionsToggle="false">
-        <ButtonControl Disabled="@(!CanEdit)" OnClick="CreateAsync">Add task</ButtonControl>
-        <ButtonControl Disabled="@(!CanEdit||_selected==null)" OnClick="()=>EditAsync(_selected!)">Edit</ButtonControl>
-        <ButtonControl Disabled="@(!CanEdit||_selected==null)" OnClick="()=>ConfirmDeleteAsync(_selected!)">Delete</ButtonControl>
+        @if(Enabled&&AllowEditing)
+        {
+            <ButtonControl Disabled="@(!CanEdit)" OnClick="CreateAsync">Add task</ButtonControl>
+            <ButtonControl Disabled="@(!CanEdit||_selected==null)" OnClick="()=>EditAsync(_selected!)">Edit</ButtonControl>
+            <ButtonControl Disabled="@(!CanEdit||_selected==null)" OnClick="()=>ConfirmDeleteAsync(_selected!)">Delete</ButtonControl>
+        }
         <ButtonControl OnClick="()=>_grid!.ExpandAllAsync()">Expand all</ButtonControl>
         <ButtonControl OnClick="()=>_grid!.CollapseAllAsync()">Collapse all</ButtonControl>
         <DropDownListControl TItem="string" TValue="string" DataSource="@(Enum.GetNames<GanttView>())" Value="@View.ToString()" ValueChanged="SetViewAsync" Width="100px" AriaLabel="Gantt timescale" />
@@ -13,7 +16,7 @@
     @if(ErrorMessage!=null){<div role="alert" class="fx-gantt-error">@ErrorMessage</div>}
     <TreeGridControl @ref="_grid" TValue="GanttTask" DataSource="@_tasks" IdMapping="Id" ParentIdMapping="ParentId" Height="@Height" CssClass="fx-gantt-tree"
                      ToggleOnRowClick="false" RowSelected="e=>_selected=e.Data?.Id" RowDoubleClicked="e=>EditAsync(e.Data!.Id)" AllowSorting="false" AllowFiltering="false">
-        <TreeGridColumn Field="Title" HeaderText="Task" Width="240px" AllowEditing="false">
+        <TreeGridColumn Field="Title" HeaderText="Task" Width="240px" AllowEditing="false" IsFrozen="true">
             <Template Context="item">@if(TaskTemplate!=null){@TaskTemplate((GanttTask)item)}else{@(((GanttTask)item).Title)}</Template>
         </TreeGridColumn>
         <TreeGridColumn Field="Start" HeaderText="Start" Width="110px" Format="d" Type="ColumnType.Date" AllowEditing="false" />
@@ -21,18 +24,22 @@
         <TreeGridColumn Field="Id" HeaderText="Timeline" Width="@($"{F(TimelineWidth)}px")" MinWidth="@($"{F(TimelineWidth)}px")" AllowEditing="false">
             <HeaderTemplate>
                 <div class="fx-gantt-axis" style="@($"width:{F(TimelineWidth)}px")">
-                    @foreach(var tick in Ticks){<span style="@($"left:{F((tick-_start).TotalDays*DayWidth)}px")">@tick.ToString(View==GanttView.Year?"yyyy MMM":"MMM d",CultureInfo.CurrentCulture)</span>}
+                    @{var firstMonth=true;}
+                    @foreach(var month in MonthTicks){<span class="fx-gantt-axis-month" style="@($"left:{F((month-_start).TotalDays*DayWidth)}px")">@MonthText(month,firstMonth)</span>firstMonth=false;}
+                    @foreach(var day in DayTicks){<span class="fx-gantt-axis-day" style="@($"left:{F((day-_start).TotalDays*DayWidth)}px")">@day.ToString(View==GanttView.Day?"ddd d":"%d",CultureInfo.CurrentCulture)</span>}
+                    @if(MarkerX is {} labelX&&!string.IsNullOrEmpty(MarkerLabel)){<span class="fx-gantt-marker-label" style="@($"left:{F(labelX)}px")">@MarkerLabel</span>}
                 </div>
             </HeaderTemplate>
             <Template Context="item">
-                @{var task=Shown((GanttTask)item);var bar=Geometry(task);}
-                <div class="fx-gantt-timeline" style="@($"width:{F(TimelineWidth)}px;background-size:{F(DayWidth)}px 100%")">
+                @{var task=Shown((GanttTask)item);var bar=Geometry(task);var milestone=task.IsMilestone;var beside=!milestone&&LabelBeside(task);}
+                <div class="fx-gantt-timeline" style="@($"width:{F(TimelineWidth)}px;{GridStyle}")">
+                    @if(MarkerX is {} markerX){<span class="fx-gantt-marker" style="@($"left:{F(markerX)}px")"></span>}
                     @DependencyLines(task)
-                    <div class="fx-gantt-task" style="@($"left:{F(bar.Left)}px;width:{F(bar.Width)}px;background:{task.Color}")" title="@($"{task.Title}: {task.Start:g} – {task.End:g}; {task.Progress}%")">
+                    <div class="@(milestone?"fx-gantt-task fx-gantt-milestone":beside?"fx-gantt-task fx-gantt-label-beside":"fx-gantt-task")" style="@(milestone?$"left:{F(bar.Left-7)}px;color:{task.Color}":$"left:{F(bar.Left)}px;width:{F(bar.Width)}px;background:{task.Color}")" title="@(milestone?$"{task.Title}: {task.Start:g}":$"{task.Title}: {task.Start:g} – {task.End:g}; {task.Progress}%")">
                         <ButtonControl CssClass="fx-gantt-move" Disabled="@(!CanEdit)" OnClick="()=>EditAsync(task.Id)" @onmousedown="e=>BeginDrag(task,e,0)" PreventMouseDownDefault="true" aria-label="@($"Edit {task.Title}")">
-                            <span class="fx-gantt-progress" style="@($"width:{task.Progress}%")"></span><span class="fx-gantt-bar-label">@task.Title</span>
+                            @if(!milestone&&task.Progress>0){<span class="fx-gantt-progress" style="@($"width:{task.Progress}%")"></span>}<span class="fx-gantt-bar-label">@task.Title</span>
                         </ButtonControl>
-                        @if(CanEdit&&AllowTaskDrag)
+                        @if(CanEdit&&AllowTaskDrag&&!milestone&&bar.Width>=MinResizableWidth)
                         {
                             <ButtonControl CssClass="fx-gantt-resize start" @onmousedown="e=>BeginDrag(task,e,-1)" StopPropagation="true" PreventMouseDownDefault="true" @onkeydown="e=>ResizeKeyAsync(task,e,-1)" aria-label="@($"Resize start of {task.Title}")">⋮</ButtonControl>
                             <ButtonControl CssClass="fx-gantt-resize end" @onmousedown="e=>BeginDrag(task,e,1)" StopPropagation="true" PreventMouseDownDefault="true" @onkeydown="e=>ResizeKeyAsync(task,e,1)" aria-label="@($"Resize end of {task.Title}")">⋮</ButtonControl>
@@ -83,6 +90,12 @@
     [Parameter] public EventCallback<GanttView> ViewChanged {get;set;}
     [Parameter] public string Height {get;set;}="450px";
     [Parameter] public RenderFragment<GanttTask>? TaskTemplate {get;set;}
+    /// <summary>Draws a vertical line at this date when the timeline holds it.</summary>
+    [Parameter] public DateTime? MarkerDate {get;set;}
+    /// <summary>Short text above the marker line, such as "Today".</summary>
+    [Parameter] public string? MarkerLabel {get;set;}
+    /// <summary>Raised when validation refuses a change or a TaskChanging handler cancels it.</summary>
+    [Parameter] public EventCallback<GanttTaskChangeRejectedArgs> TaskChangeRejected {get;set;}
     public string? ErrorMessage {get;private set;}
     private IReadOnlyList<GanttTask>? _lastTasks;
     private List<GanttTask> _tasks=[];
@@ -95,8 +108,69 @@
     private DateTime _start=DateTime.Today,_end=DateTime.Today.AddDays(14);
     private bool CanEdit=>Enabled&&AllowEditing&&!_changing;
     private double DayWidth=>View switch{GanttView.Day=>72,GanttView.Week=>32,GanttView.Month=>8,_=>2};
-    private double TimelineWidth=>Math.Max(14,(_end-_start).TotalDays)*DayWidth;
-    private IEnumerable<DateTime> Ticks{get{var step=View switch{GanttView.Day=>1,GanttView.Week=>7,GanttView.Month=>30,_=>90};for(var d=_start;d<=_end;){yield return d;if((_end-d).TotalDays<step)break;d=d.AddDays(step);}}}
+    // A title wider than its bar goes beside it. 6.2 px is the estimate for a character at 11 px type.
+    private bool LabelBeside(GanttTask task)=>(task.End-task.Start).TotalDays*DayWidth<task.Title.Length*6.2+18;
+    // Whole days of room for titles that would run past the end.
+    private double TrailingRoom
+    {
+        get
+        {
+            var width=BaseDays*DayWidth;var over=0d;
+            foreach(var t in _tasks)
+            {
+                if(!t.IsMilestone&&!LabelBeside(t))continue;
+                over=Math.Max(over,(t.End-_start).TotalDays*DayWidth+(t.IsMilestone?20:12)+t.Title.Length*6.2+8-width);
+            }
+            return Math.Ceiling(over/DayWidth)*DayWidth;
+        }
+    }
+    private double BaseDays=>Math.Max(14,(_end-_start).TotalDays);
+    private const double MinResizableWidth=22;
+    private double TimelineWidth=>BaseDays*DayWidth+TrailingRoom;
+    private DateTime AxisEnd=>new(Math.Min(DateTime.MaxValue.Ticks,_start.Ticks+(long)(TimelineWidth/DayWidth*TimeSpan.TicksPerDay)));
+    private static readonly DateTime LastMonth=new(9999,12,1);
+    private static DateTime NextMonth(DateTime month)=>month<LastMonth?month.AddMonths(1):DateTime.MaxValue;
+    // One label per month. A first month with too little room for its label is skipped.
+    private IEnumerable<DateTime> MonthTicks
+    {
+        get
+        {
+            var first=new DateTime(_start.Year,_start.Month,1);
+            for(var month=first;month<AxisEnd;month=NextMonth(month))
+            {
+                if(month>=_start){yield return month;continue;}
+                var room=(NextMonth(month)-_start).TotalDays*DayWidth;
+                if(room>=(View==GanttView.Year?52:90)||NextMonth(month)>=AxisEnd)yield return _start;
+            }
+        }
+    }
+    private string MonthText(DateTime month,bool first)=>month.ToString(View==GanttView.Year?(first||month.Month==1?"MMM yyyy":"MMM"):"MMMM yyyy",CultureInfo.CurrentCulture);
+    // Every day in Day and Week view, the first day of each week in Month view.
+    private IEnumerable<DateTime> DayTicks
+    {
+        get
+        {
+            if(View==GanttView.Year)yield break;
+            var weekStart=CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
+            for(var day=_start;day<AxisEnd;day=day.AddDays(1))
+            {
+                if(View!=GanttView.Month||day.DayOfWeek==weekStart)yield return day;
+                if(day>DateTime.MaxValue.AddDays(-1))yield break;
+            }
+        }
+    }
+    // One line per day, or per week in Month view.
+    private string GridStyle
+    {
+        get
+        {
+            if(View==GanttView.Year)return "background-image:none";
+            if(View!=GanttView.Month)return $"background-size:{F(DayWidth)}px 100%";
+            var offset=((int)CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek-(int)_start.DayOfWeek+7)%7;
+            return $"background-size:{F(7*DayWidth)}px 100%;background-position-x:{F(offset*DayWidth)}px";
+        }
+    }
+    private double? MarkerX=>MarkerDate is {} date&&date>=_start&&date<=AxisEnd?(date-_start).TotalDays*DayWidth:null;
     private static string F(double value)=>value.ToString("0.###",CultureInfo.InvariantCulture);
     protected override void OnParametersSet()
     {
@@ -105,6 +179,7 @@
     private void Recalculate()
     {
         _start=_tasks.Count>0?_tasks.Min(t=>t.Start).Date:DateTime.Today;
+        if(_tasks.Any(t=>t.IsMilestone&&t.Start<_start.AddHours(6)))_start=CalendarDateMath.AddDays(_start,-1);
         var end=_tasks.Count>0?_tasks.Max(t=>t.End).Date:CalendarDateMath.AddDays(_start,14);
         _end=CalendarDateMath.AddDays(end,2);if(_end<=_start)_end=CalendarDateMath.AddDays(_start,1);
     }
@@ -125,19 +200,31 @@
     public async Task<bool> ChangeAsync(GanttTask task,GanttChangeAction action)
     {
         if(!CanEdit)return false;_changing=true;ErrorMessage=null;
+        GanttTask? previous=null;GanttTaskChangeRejectedArgs? rejected=null;var stored=false;
         try
         {
-            var previous=_tasks.FirstOrDefault(t=>t.Id==task.Id);
+            previous=_tasks.FirstOrDefault(t=>t.Id==task.Id);
             if(action==GanttChangeAction.Create&&previous!=null||action!=GanttChangeAction.Create&&previous==null)throw new ArgumentException("Task ID does not match the requested operation.");
             var next=_tasks.Select(t=>t.Clone()).ToList();
             if(action==GanttChangeAction.Delete){if(next.Any(t=>t.ParentId==task.Id||t.PredecessorIds.Contains(task.Id)))throw new ArgumentException("Remove child tasks and dependency links before deleting this task.");next.RemoveAll(t=>t.Id==task.Id);}
             else if(action==GanttChangeAction.Create)next.Add(task.Clone());else next[next.FindIndex(t=>t.Id==task.Id)]=task.Clone();
             GanttSchedule.Validate(next,EnforceDependencies);
-            var args=new GanttTaskChangingArgs{Action=action,Previous=previous?.Clone(),Task=task.Clone()};await TaskChanging.InvokeAsync(args);if(args.Cancel)return false;
-            _tasks=next;Recalculate();await TasksChanged.InvokeAsync(_tasks.Select(t=>t.Clone()).ToArray());return true;
+            var args=new GanttTaskChangingArgs{Action=action,Previous=previous?.Clone(),Task=task.Clone()};await TaskChanging.InvokeAsync(args);
+            if(args.Cancel){rejected=new(){Action=action,Previous=args.Previous,Task=task.Clone(),Canceled=true};return false;}
+            _tasks=next;Recalculate();stored=true;await TasksChanged.InvokeAsync(_tasks.Select(t=>t.Clone()).ToArray());return true;
         }
-        catch(Exception ex) when(ex is ArgumentException or System.ComponentModel.DataAnnotations.ValidationException){ErrorMessage=ex.Message;return false;}
-        finally{_changing=false;await InvokeAsync(StateHasChanged);}
+        catch(Exception ex) when(ex is ArgumentException or System.ComponentModel.DataAnnotations.ValidationException)
+        {
+            ErrorMessage=ex.Message;
+            if(!stored)rejected=new(){Action=action,Previous=action==GanttChangeAction.Create?null:previous?.Clone(),Task=task.Clone(),Message=ex.Message};
+            return false;
+        }
+        finally
+        {
+            _changing=false;
+            try{if(rejected!=null)await TaskChangeRejected.InvokeAsync(rejected);}
+            finally{await InvokeAsync(StateHasChanged);}
+        }
     }
     private async Task SetViewAsync(string view){View=Enum.Parse<GanttView>(view);await ViewChanged.InvokeAsync(View);}
     private void BeginDrag(GanttTask task,MouseEventArgs e,int edge){if(!CanEdit||!AllowTaskDrag||e.Button!=0)return;_dragOriginal=task.Clone();_dragPreview=task.Clone();_dragX=e.ClientX;_resizeEdge=edge;}
@@ -148,18 +235,19 @@
         if(_resizeEdge<=0)_dragPreview.Start=MoveDate(_dragOriginal.Start,days);
         if(_resizeEdge>=0)_dragPreview.End=MoveDate(_dragOriginal.End,days);
     }
-    private async Task CompleteDragAsync(MouseEventArgs e){PreviewDrag(e);var task=_dragPreview;CancelDrag();if(task!=null)await ChangeAsync(task,GanttChangeAction.Update);}
+    private async Task CompleteDragAsync(MouseEventArgs e){PreviewDrag(e);var task=_dragPreview;var resize=_resizeEdge!=0;CancelDrag();if(task!=null&&!(resize&&task.End==task.Start))await ChangeAsync(task,GanttChangeAction.Update);}
     private void DragKey(KeyboardEventArgs e){if(e.Key=="Escape")CancelDrag();}
     private void CancelDrag(){_dragOriginal=null;_dragPreview=null;}
     private Task ResizeKeyAsync(GanttTask task,KeyboardEventArgs e,int edge)
     {
         if(e.Key is not ("ArrowLeft" or "ArrowRight"))return Task.CompletedTask;
         var next=task.Clone();var days=e.Key=="ArrowLeft"?-1:1;if(edge<0)next.Start=MoveDate(next.Start,days);else next.End=MoveDate(next.End,days);
+        if(next.End==next.Start)return Task.CompletedTask;
         return ChangeAsync(next,GanttChangeAction.Update);
     }
     private RenderFragment DependencyLines(GanttTask task)=>builder=>
     {
-        var visible=_grid?.GetVisibleRecords().ToList()??_tasks;var row=visible.FindIndex(t=>t.Id==task.Id);var to=Geometry(task).Left;
+        var visible=_grid?.GetVisibleRecords().ToList()??_tasks;var row=visible.FindIndex(t=>t.Id==task.Id);var to=Geometry(task).Left-(task.IsMilestone?9:0);
         builder.OpenElement(0,"svg");builder.AddAttribute(1,"class","fx-gantt-links");builder.AddAttribute(2,"width",F(TimelineWidth));builder.AddAttribute(3,"height","34");builder.AddAttribute(4,"aria-hidden","true");
         foreach(var id in task.PredecessorIds)
         {

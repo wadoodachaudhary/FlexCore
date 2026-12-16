@@ -2,15 +2,14 @@
 @inherits Fx.ControlKit.FlexControlBase
 @using System.Globalization
 
-<div class="fx-funnel @CssClass" style="@ResolvedStyle" @attributes="AdditionalAttributes">
+<div class="@RootClass" id="@Id" style="@ResolvedStyle" @attributes="AdditionalAttributes">
     @if (!string.IsNullOrWhiteSpace(Title))
     {
         <div class="fx-funnel-header">
             <span class="fx-funnel-title">@Title</span>
             @if (Steps.Count >= 2 && BaselineCount > 0)
             {
-                <span class="fx-funnel-overall-badge">
-                    End-to-End Conversion: <strong>@FormatPct(OverallEndRate)%</strong>
+                <span class="fx-funnel-overall-badge">@BadgeLead@W.FunnelOverall <strong>@FormatPct(OverallEndRate)%</strong>
                 </span>
             }
         </div>
@@ -18,21 +17,26 @@
 
     @if (Steps.Count == 0 || BaselineCount <= 0)
     {
-        <div class="fx-funnel-empty">@EmptyMessage</div>
+        <div class="fx-funnel-empty">@EmptyText</div>
     }
     else
     {
-        <div class="fx-funnel-steps">
+        var counts = Counts();
+        @* The sizer gives 300 px in a host that takes its size from the content. The steps are a container, which gives no width. *@
+        <div class="fx-funnel-body">
+        <svg class="fx-funnel-sizer" aria-hidden="true"></svg><div class="fx-funnel-steps">
             @for (int i = 0; i < Steps.Count; i++)
             {
                 var idx = i;
                 var step = Steps[idx];
-                double prevCount = idx == 0 ? BaselineCount : Math.Max(0, Steps[idx - 1].Count);
-                double count = Math.Max(0, step.Count);
-                double overallPct = BaselineCount > 0 ? Math.Clamp(count / BaselineCount * 100.0, 0, 100) : 0;
-                double stepPct = idx == 0 ? 100.0 : (prevCount > 0 ? Math.Clamp(count / prevCount * 100.0, 0, 100) : 0);
-                double dropCount = idx == 0 ? 0 : Math.Max(0, prevCount - count);
-                double dropPct = idx == 0 ? 0 : (prevCount > 0 ? Math.Clamp(dropCount / prevCount * 100.0, 0, 100) : 0);
+                // A step after a step of 0 has no rate and reads 0.
+                double count = counts[idx];
+                double overallPct = FunnelRates.OfFirst(counts, idx) ?? 0;
+                double stepPct = FunnelRates.OfPrevious(counts, idx) ?? 0;
+                double dropCount = FunnelRates.Drop(counts, idx);
+                double dropPct = FunnelRates.DropOf(counts, idx) ?? 0;
+                // At least 2% wide, so a small count still shows.
+                double fillPct = count > 0 ? Math.Max(2.0, Math.Min(100, overallPct)) : 0;
                 string barColor = ResolveStepColor(step, idx);
                 bool isSelected = _selectedIndex == idx && !_selectedDropOff;
                 bool isDropSelected = _selectedIndex == idx && _selectedDropOff;
@@ -40,29 +44,36 @@
                 @if (idx > 0)
                 {
                     <div class="fx-funnel-connector">
-                        <span class="fx-funnel-conv-pill" title="Step-over-step conversion from Step @idx to Step @(idx + 1)">
-                            ↓ @FormatPct(stepPct)% converted
-                        </span>
-                        @if (ShowStepDuration && step.MedianSecondsFromPrevious is > 0)
+                        <span class="fx-funnel-conv-pill" title="@Phrase(static w => w.StepConversion, idx, idx + 1)">
+                            ↓ @Phrase(static w => w.FunnelConverted, FormatPct(stepPct) + "%")@PillTail</span>
+                        @if (ShowStepDuration && step.MedianSecondsFromPrevious is { } median && double.IsFinite(median) && median > 0)
                         {
-                            <span class="fx-funnel-time-pill" title="Median time between Step @idx and Step @(idx + 1)">
-                                ⏱ @FormatDuration(step.MedianSecondsFromPrevious.Value)
+                            <span class="fx-funnel-time-pill" title="@Phrase(static w => w.StepMedianTime, idx, idx + 1)">
+                                ⏱ @FormatDuration(median)
                             </span>
                         }
                         @if (ShowDropOff && dropCount > 0)
                         {
                             <button type="button"
                                     class="fx-funnel-drop-btn @(isDropSelected ? "fx-funnel-drop-active" : "")"
-                                    title="Inspect drop-off before @step.Label"
+                                    title="@Phrase(static w => w.InspectDropOff, step.Label)"
+                                    aria-current="@(Enabled && isDropSelected ? "true" : null)"
+                                    disabled="@(!Enabled)"
                                     @onclick="() => HandleClickAsync(idx, step, overallPct, stepPct, dropCount, dropPct, isDropOff: true)">
-                                −@FormatCount(dropCount) @UnitLabel dropped (@FormatPct(dropPct)%)
-                            </button>
+                                −@Phrase(static w => w.FunnelDropped, FormatCount(dropCount), Unit, FormatPct(dropPct) + "%")@ButtonTail</button>
                         }
                     </div>
                 }
 
+                @* Space scrolls on keypress, so that default is prevented. aria-current fits here: one row of many is selected, and no row
+                   is a toggle. *@
                 <div class="fx-funnel-row @(isSelected ? "fx-funnel-row-active" : "")"
-                     @onclick="() => HandleClickAsync(idx, step, overallPct, stepPct, dropCount, dropPct, isDropOff: false)">
+                     role="@(Enabled ? "button" : null)"
+                     tabindex="@(Enabled ? "0" : null)"
+                     aria-current="@(Enabled && isSelected ? "true" : null)"
+                     @onclick="() => HandleClickAsync(idx, step, overallPct, stepPct, dropCount, dropPct, isDropOff: false)"
+                     @onkeydown="e => HandleKeyAsync(e, idx, step, overallPct, stepPct, dropCount, dropPct)"
+                     @onkeypress:preventDefault="Enabled">
                     <div class="fx-funnel-step-meta">
                         <span class="fx-funnel-step-num">@(idx + 1)</span>
                         <div class="fx-funnel-step-labels">
@@ -76,54 +87,101 @@
 
                     <div class="fx-funnel-track">
                         <div class="fx-funnel-fill"
-                             style="width:@(Math.Max(2.0, overallPct).ToString("0.##", CultureInfo.InvariantCulture))%; background:@barColor;">
+                             style="width:@(fillPct.ToString("0.##", CultureInfo.InvariantCulture))%; background:@barColor;">
                         </div>
                         @if (idx > 0 && ShowDropOff && dropCount > 0)
                         {
-                            double dropTrackWidth = BaselineCount > 0 ? Math.Clamp(dropCount / BaselineCount * 100.0, 0, 100 - overallPct) : 0;
+                            double dropTrackWidth = Math.Clamp(FunnelRates.Percent(dropCount, counts[0]), 0, 100 - Math.Min(100, overallPct));
                             if (dropTrackWidth > 0.5)
                             {
                                 <div class="fx-funnel-drop-ghost"
                                      style="width:@(dropTrackWidth.ToString("0.##", CultureInfo.InvariantCulture))%;"
-                                     title="Dropped at this step: @FormatCount(dropCount)"></div>
+                                     title="@Phrase(static w => w.DroppedAtStep, FormatCount(dropCount))"></div>
                             }
                         }
                     </div>
 
                     <div class="fx-funnel-metrics">
-                        <span class="fx-funnel-count">@FormatCount(count) <small>@UnitLabel</small></span>
+                        <span class="fx-funnel-count">@FormatCount(count) <small>@Unit</small></span>
                         <span class="fx-funnel-pct">@FormatPct(overallPct)%</span>
                     </div>
                 </div>
             }
         </div>
+        </div>
     }
 </div>
 
 @code {
+
     private static readonly string[] DefaultPalette =
     {
         "#0a246a", "#1e40af", "#2563eb", "#0284c7", "#0d9488", "#16a34a"
     };
 
+    /// <summary>The steps in order. The first count is the base of every overall rate, and zero there shows
+    /// <see cref="EmptyMessage"/>.</summary>
     [Parameter] public IReadOnlyList<FunnelStepItem> Steps { get; set; } = Array.Empty<FunnelStepItem>();
     [Parameter] public bool ShowDropOff { get; set; } = true;
     [Parameter] public bool ShowStepDuration { get; set; } = true;
+    /// <summary>The unit after each count. Unset: the word from <see cref="Words"/>, else "users".</summary>
     [Parameter] public string UnitLabel { get; set; } = "users";
+
+    /// <summary>Shown when there are no steps or the first one counts zero. Unset: the text from <see cref="Words"/>.</summary>
     [Parameter] public string EmptyMessage { get; set; } = "Define at least two funnel steps with matching telemetry events to compute conversion.";
+
+    /// <summary>The words the control writes itself. Unset: those of the cascaded <see cref="ChartSettings"/>, else English.</summary>
+    [Parameter] public ChartWords? Words { get; set; }
+
+    /// <summary>The culture of the numbers. Unset: the cascaded <see cref="ChartSettings"/>, else invariant.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    // A property cannot be a parameter and a cascading parameter at once.
+    [CascadingParameter(Name = ChartSettings.CascadeName)] private ChartSettings? CascadedSettings { get; set; }
     [Parameter] public string? AccentColor { get; set; }
     [Parameter] public string[]? Palette { get; set; }
+
+    /// <summary>Raised when a row or a drop-off button is selected by click, Enter or Space. Not raised while Enabled is false.</summary>
     [Parameter] public EventCallback<FunnelStepClickArgs> OnStepSelected { get; set; }
+
+    private string RootClass => $"fx-funnel {CssClass}{(Enabled ? null : " fx-funnel-off")}";
 
     private int _selectedIndex = -1;
     private bool _selectedDropOff;
+    private bool _unitLabelSet, _emptyMessageSet;
 
-    private double BaselineCount => Steps.Count > 0 ? Math.Max(0, Steps[0].Count) : 0;
+    /// <summary>Records which of the two texts the caller sets, as a set value wins over the words.</summary>
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        _unitLabelSet = parameters.TryGetValue<string>(nameof(UnitLabel), out _);
+        _emptyMessageSet = parameters.TryGetValue<string>(nameof(EmptyMessage), out _);
+        return base.SetParametersAsync(parameters);
+    }
 
-    private double OverallEndRate =>
-        Steps.Count > 0 && BaselineCount > 0
-            ? Math.Clamp(Math.Max(0, Steps[^1].Count) / BaselineCount * 100.0, 0, 100)
-            : 0;
+    // Null when neither is set.
+    private ChartWords? SetWords => Words ?? CascadedSettings?.Words;
+    private ChartWords W => SetWords ?? ChartWords.English;
+    private string Unit => _unitLabelSet || SetWords is null ? UnitLabel : SetWords.FunnelUnit;
+    private string EmptyText => _emptyMessageSet || SetWords is null ? EmptyMessage : SetWords.FunnelEmpty;
+
+    private CultureInfo NumberCulture => Culture ?? CascadedSettings?.Culture ?? CultureInfo.InvariantCulture;
+
+    // Razor drops white space at the edges of an element. These put it back.
+    private static readonly MarkupString BadgeLead = new("\n                    ");
+    private static readonly MarkupString PillTail = new("\n                        ");
+    private static readonly MarkupString ButtonTail = new("\n                            ");
+
+    private string Phrase(Func<ChartWords, string> member, params object?[] args) =>
+        ChartWords.Fill(member(W), member(ChartWords.English), NumberCulture, args);
+
+    /// <summary>A count below zero or not finite counts as zero.</summary>
+    private static double CountOf(FunnelStepItem step) => double.IsFinite(step.Count) && step.Count > 0 ? step.Count : 0;
+
+    private double[] Counts() => Steps.Select(CountOf).ToArray();
+
+    private double BaselineCount => Steps.Count > 0 ? CountOf(Steps[0]) : 0;
+
+    private double OverallEndRate => Steps.Count > 0 ? FunnelRates.OfFirst(Counts(), Steps.Count - 1) ?? 0 : 0;
 
     protected override void OnInitialized()
     {
@@ -149,9 +207,11 @@
         double dropPct,
         bool isDropOff)
     {
+        if (!Enabled) return;
         _selectedIndex = index;
         _selectedDropOff = isDropOff;
-        RecordControlAction(isDropOff ? "DropOffSelected" : "StepSelected", step.Label, $"overall={FormatPct(overallPct)}%");
+        // Telemetry data, so invariant in any culture.
+        RecordControlAction(isDropOff ? "DropOffSelected" : "StepSelected", step.Label, $"overall={overallPct.ToString("0.0", CultureInfo.InvariantCulture)}%");
         if (OnStepSelected.HasDelegate)
         {
             await OnStepSelected.InvokeAsync(new FunnelStepClickArgs(
@@ -165,14 +225,20 @@
         }
     }
 
-    private static string FormatPct(double val) => val.ToString("0.0", CultureInfo.InvariantCulture);
-    private static string FormatCount(double val) => val.ToString("N0", CultureInfo.InvariantCulture);
+    /// <summary>A key held down selects once.</summary>
+    private Task HandleKeyAsync(KeyboardEventArgs e, int index, FunnelStepItem step, double overallPct, double stepPct, double dropCount, double dropPct) =>
+        !e.Repeat && e.Key is "Enter" or " " or "Spacebar"
+            ? HandleClickAsync(index, step, overallPct, stepPct, dropCount, dropPct, isDropOff: false)
+            : Task.CompletedTask;
 
-    private static string FormatDuration(double seconds)
+    private string FormatPct(double val) => val.ToString("0.0", NumberCulture);
+    private string FormatCount(double val) => val.ToString("N0", NumberCulture);
+
+    private string FormatDuration(double seconds)
     {
-        if (seconds < 1) return "<1s";
-        if (seconds < 60) return $"{seconds:0}s";
-        if (seconds < 3600) return $"{(int)(seconds / 60)}m {(int)(seconds % 60)}s";
-        return $"{seconds / 3600.0:0.1}h";
+        if (seconds < 1) return W.DurationUnderSecond;
+        if (seconds < 60) return Phrase(static w => w.DurationSeconds, seconds.ToString("0", NumberCulture));
+        if (seconds < 3600) return Phrase(static w => w.DurationMinutes, (int)(seconds / 60), (int)(seconds % 60));
+        return Phrase(static w => w.DurationHours, (seconds / 3600.0).ToString("0.#", NumberCulture));
     }
 }

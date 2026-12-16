@@ -1,10 +1,19 @@
+/* Each --fx-tel-* color falls back to its chart variable, so a page that themes only the charts themes the funnel too. */
 .fx-funnel {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    color: var(--fx-tel-text, #1e293b);
+    color: var(--fx-tel-text, var(--fx-chart-value-color, #1e293b));
     font-family: var(--fx-tel-font, Tahoma, "Segoe UI", sans-serif);
     font-size: 12px;
+}
+
+/* A container's content gives it no width. This empty svg asks for 300 px in a host that sizes to content, and still shrinks. */
+.fx-funnel-sizer {
+    display: block;
+    width: 300px;
+    max-width: 100%;
+    height: 0;
 }
 
 .fx-funnel-header {
@@ -13,7 +22,7 @@
     justify-content: space-between;
     gap: 8px;
     padding-bottom: 4px;
-    border-bottom: 1px solid var(--fx-tel-border, #cbd5e1);
+    border-bottom: 1px solid var(--fx-tel-border, var(--fx-chart-grid-color, #cbd5e1));
 }
 
 .fx-funnel-title {
@@ -25,15 +34,15 @@
     font-size: 11px;
     padding: 2px 8px;
     border-radius: 3px;
-    background: var(--fx-tel-subbar-bg, #e2e8f0);
-    border: 1px solid var(--fx-tel-border, #cbd5e1);
+    background: var(--fx-tel-subbar-bg, var(--fx-chart-grid-color, #e2e8f0));
+    border: 1px solid var(--fx-tel-border, var(--fx-chart-grid-color, #cbd5e1));
 }
 
 .fx-funnel-empty {
     padding: 22px 14px;
     text-align: center;
-    color: var(--fx-tel-muted, #64748b);
-    border: 1px dashed var(--fx-tel-border, #cbd5e1);
+    color: var(--fx-tel-muted, var(--fx-chart-axis-color, #64748b));
+    border: 1px dashed var(--fx-tel-border, var(--fx-chart-grid-color, #cbd5e1));
     border-radius: 3px;
 }
 
@@ -41,6 +50,7 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+    container: fx-funnel / inline-size;
 }
 
 .fx-funnel-row {
@@ -50,15 +60,39 @@
     gap: 10px;
     padding: 6px 8px;
     border-radius: 3px;
-    background: var(--fx-tel-card-bg, #ffffff);
-    border: 1px solid var(--fx-tel-border, #d4d0c8);
+    background: var(--fx-tel-card-bg, var(--fx-chart-surface, #ffffff));
+    border: 1px solid var(--fx-tel-border, var(--fx-chart-grid-color, #d4d0c8));
     cursor: pointer;
     transition: border-color 0.12s ease;
 }
 
-.fx-funnel-row:hover,
+.fx-funnel-row:hover {
+    border-color: var(--fx-tel-accent, var(--fx-chart-focus-color, #2563eb));
+}
+
+/* A 2 px edge and a tint, so it differs from the 1 px hover edge and from the focus ring. */
 .fx-funnel-row-active {
-    border-color: var(--fx-tel-accent, #2563eb);
+    border-color: var(--fx-tel-accent, var(--fx-chart-focus-color, #2563eb));
+    box-shadow: inset 0 0 0 1px var(--fx-tel-accent, var(--fx-chart-focus-color, #2563eb));
+    background: var(--fx-tel-selected-bg, color-mix(in srgb, var(--fx-tel-accent, var(--fx-chart-focus-color, #2563eb)) 8%, var(--fx-tel-card-bg, var(--fx-chart-surface, #ffffff))));
+}
+
+.fx-funnel-row:focus {
+    outline: none;
+}
+
+.fx-funnel-row:focus-visible {
+    outline: 2px solid var(--fx-tel-accent, var(--fx-chart-focus-color, #2563eb));
+    outline-offset: 1px;
+}
+
+.fx-funnel-off .fx-funnel-row,
+.fx-funnel-off .fx-funnel-drop-btn {
+    cursor: default;
+}
+
+.fx-funnel-off .fx-funnel-row:hover:not(.fx-funnel-row-active) {
+    border-color: var(--fx-tel-border, var(--fx-chart-grid-color, #d4d0c8));
 }
 
 .fx-funnel-step-meta {
@@ -77,8 +111,8 @@
     justify-content: center;
     font-size: 10.5px;
     font-weight: 700;
-    background: var(--fx-tel-subbar-bg, #e2e8f0);
-    color: var(--fx-tel-text, #1e293b);
+    background: var(--fx-tel-subbar-bg, var(--fx-chart-grid-color, #e2e8f0));
+    color: var(--fx-tel-text, var(--fx-chart-value-color, #1e293b));
     flex-shrink: 0;
 }
 
@@ -95,7 +129,7 @@
 
 .fx-funnel-step-sub {
     font-size: 10.5px;
-    color: var(--fx-tel-muted, #64748b);
+    color: var(--fx-tel-muted, var(--fx-chart-axis-color, #64748b));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -103,8 +137,8 @@
 
 .fx-funnel-track {
     height: 20px;
-    background: var(--fx-tel-subbar-bg, #edf2f7);
-    border: 1px solid var(--fx-tel-border, #cbd5e1);
+    background: var(--fx-tel-subbar-bg, var(--fx-chart-grid-color, #edf2f7));
+    border: 1px solid var(--fx-tel-border, var(--fx-chart-grid-color, #cbd5e1));
     border-radius: 2px;
     display: flex;
     overflow: hidden;
@@ -139,12 +173,12 @@
 
 .fx-funnel-count small {
     font-weight: 400;
-    color: var(--fx-tel-muted, #64748b);
+    color: var(--fx-tel-muted, var(--fx-chart-axis-color, #64748b));
 }
 
 .fx-funnel-pct {
     font-size: 11px;
-    color: var(--fx-tel-muted, #64748b);
+    color: var(--fx-tel-muted, var(--fx-chart-axis-color, #64748b));
 }
 
 .fx-funnel-connector {
@@ -161,11 +195,12 @@
     font-weight: 600;
 }
 
+/* The value color, because the axis color can be too pale on a fill in the grid color. */
 .fx-funnel-time-pill {
-    color: var(--fx-tel-muted, #64748b);
+    color: var(--fx-tel-muted, var(--fx-chart-value-color, #64748b));
     padding: 0 6px;
     border-radius: 2px;
-    background: var(--fx-tel-subbar-bg, #f1f5f9);
+    background: var(--fx-tel-subbar-bg, var(--fx-chart-grid-color, #f1f5f9));
 }
 
 .fx-funnel-drop-btn {
@@ -183,4 +218,41 @@
 .fx-funnel-drop-active {
     background: rgba(220, 38, 38, 0.18);
     border-color: #dc2626;
+}
+
+.fx-funnel-off .fx-funnel-drop-btn:hover:not(.fx-funnel-drop-active) {
+    background: rgba(220, 38, 38, 0.08);
+    border-color: rgba(220, 38, 38, 0.35);
+}
+
+/* Narrow: each bar gets a line of its own, as the fixed columns need about 280 px. */
+@container fx-funnel (max-width: 480px) {
+    .fx-funnel-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 6px;
+    }
+
+    .fx-funnel-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .fx-funnel-step-meta {
+        align-items: flex-start;
+    }
+
+    .fx-funnel-step-name,
+    .fx-funnel-step-sub {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fx-funnel-row,
+    .fx-funnel-fill {
+        transition: none;
+    }
 }
