@@ -66,6 +66,19 @@ internal static class ColumnAutoFit
         return Math.Clamp(px, 80, 520);
     }
 
+    /// <summary>The estimate above for a header that shows icons beside its caption (GridControl's
+    /// Modern theme): the caption is estimated on its own, plus <paramref name="headerAllowancePx"/>
+    /// (the header's padding, borders and icon boxes), and the wider of that and the plain estimate
+    /// wins. 0 or less gives the plain estimate unchanged.</summary>
+    public static double EstimateWidth(string? headerText, IEnumerable<string?>? sampleTexts, bool isNumeric, double headerAllowancePx)
+    {
+        var px = EstimateWidth(headerText, sampleTexts, isNumeric);
+        if (!(headerAllowancePx > 0))
+            return px;
+        var header = ((headerText?.Length ?? 0) * 7.6) + headerAllowancePx;
+        return Math.Clamp(Math.Max(px, header), 80, 520);
+    }
+
     /// <summary>A column's own MinWidth/MaxWidth beat the grid-wide defaults; px only,
     /// since a percentage cannot be compared against a measured pixel width.</summary>
     public static (double Min, double Max) ResolveBounds(string? minWidth, string? maxWidth, double gridMin, double gridMax, double ceilingPx)
@@ -89,7 +102,7 @@ internal static class ColumnAutoFit
 
     /// <summary>Asks grid-control.js for the intrinsic content width of each field. Returns
     /// null when the DOM is unavailable; the caller then falls back to
-    /// <see cref="EstimateWidth"/>. The scroller's client width, when known, is reported
+    /// <see cref="EstimateWidth(string, IEnumerable{string}, bool, double)"/>. The scroller's client width, when known, is reported
     /// through <paramref name="onContainerWidth"/> — the ceiling for unbounded columns — when it is over 80 px,
     /// and through <paramref name="onContainerReported"/> whatever it is: none is reported for a grid that is
     /// not laid out (display:none).
@@ -160,7 +173,7 @@ internal static class ColumnAutoFit
                           && measured.TryGetValue(target.Field, out var px)
                           && px > 0
                 ? px
-                : EstimateWidth(target.HeaderText, target.SampleTexts?.Invoke(), target.IsNumeric);
+                : EstimateWidth(target.HeaderText, target.SampleTexts?.Invoke(), target.IsNumeric, target.HeaderAllowancePx);
 
             var (min, max) = ResolveBounds(target.MinWidth, target.MaxWidth, gridMin, gridMax, ceilingPx);
             var width = Math.Round(Math.Clamp(content * scale, min, max));
@@ -329,7 +342,7 @@ internal static class ColumnAutoFit
                           && measured.TryGetValue(target.Field, out var px)
                           && px > 0
                 ? px
-                : EstimateWidth(target.HeaderText, target.SampleTexts?.Invoke(), target.IsNumeric);
+                : EstimateWidth(target.HeaderText, target.SampleTexts?.Invoke(), target.IsNumeric, target.HeaderAllowancePx);
 
             var (rawMin, basisMax) = ResolveBounds(target.MinWidth, target.MaxWidth, gridMin, gridMax, ceilingPx);
             var min = Math.Max(1d, Math.Round(rawMin));
@@ -462,6 +475,9 @@ internal sealed class ColumnAutoFitTarget
     public bool AllowAutoFit { get; init; } = true;
     public bool IsNumeric { get; init; }
     public Func<IEnumerable<string?>>? SampleTexts { get; init; }
+    /// <summary>Header padding, borders and icon boxes beside the caption, for the estimate;
+    /// 0 (the default) keeps the plain estimate.</summary>
+    public double HeaderAllowancePx { get; init; }
 }
 
 /// <summary>A width the engine wants applied; <see cref="Index"/> is the column's position
@@ -479,6 +495,17 @@ internal sealed record ColumnAutoFitDomOptions(
         "data-field", ".fx-header-text", ".fx-grid-content",
         ".fx-sort-icon, .fx-filter-icon, .fx-filter-applied-mark",
         HeaderSlack: 18, IconWidth: 16);
+
+    /// <summary>GridControl under the Modern theme: its header padding and font differ from the
+    /// default look and its icons have fixed boxes, so (as for TreeGridControl) the header cell's
+    /// own edges and each icon's real box with its margins are measured, and the sort index, the
+    /// filter clear badge and the column menu button count as icons too.</summary>
+    public static readonly ColumnAutoFitDomOptions GridModern = Grid with
+    {
+        HeaderIcons = ".fx-sort-icon, .fx-sort-index, .fx-filter-clear, .fx-filter-icon, .fx-filter-applied-mark, .fx-column-menu-button",
+        HeaderSlack = null,
+        IconWidth = null,
+    };
 
     /// <summary>TreeGridControl: header padding differs between compact and default, so the
     /// header cell's own edges and each icon's real width are measured.</summary>

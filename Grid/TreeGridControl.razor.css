@@ -1151,3 +1151,416 @@
 .fx-treegrid-header { z-index:6; }
 .fx-treegrid:has(> .fx-treegrid-edit-toolbar) .fx-treegrid-options-rail { top:var(--fx-tree-toolbar-height,42px); }
 .fx-treegrid:has(> .fx-treegrid-edit-toolbar) .fx-treegrid-column-panel { top:calc(var(--fx-tree-toolbar-height,42px) + 27px); }
+
+/* ── Modern theme (Theme="GridTheme.Modern") ─────────────────────────
+   Opt-in, same look as the GridControl Modern theme. Every rule needs
+   .fx-treegrid-theme-modern (or the layer that carries it to the header menu,
+   dialogs and pager), so the default look is unchanged. !important beats the
+   inline expander styles and the hover/selected rules above. */
+.fx-treegrid.fx-treegrid-theme-modern {
+    border-color: #e2e8f0;
+    border-radius: 10px;
+    font-family: inherit;
+    color: #334155;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+}
+
+/* Header */
+.fx-treegrid-theme-modern .fx-treegrid-header-cell {
+    padding: 9px 12px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid #eef2f6;
+    color: #0f172a;
+    font-size: calc(12.5px * var(--fx-zoom, 1));
+}
+.fx-treegrid-theme-modern .fx-treegrid-header :is([data-tree-frozen], .fx-treegrid-check-cell) { background: #f8fafc; }
+.fx-treegrid-theme-modern .fx-treegrid-header-sortable:hover { background: #f1f5f9; }
+.fx-treegrid-theme-modern .fx-treegrid-sort-glyph { color: #2563eb; font-size: calc(10px * var(--fx-zoom, 1)); }
+.fx-treegrid-theme-modern .fx-treegrid-header-cell:last-child .fx-treegrid-resize-handle { right: 0; }
+.fx-treegrid-theme-modern .fx-treegrid-header-icon-button { border-radius: 4px; }
+.fx-treegrid-theme-modern .fx-treegrid-header-icon-button:hover { background: #e2e8f0; }
+.fx-treegrid-theme-modern .fx-treegrid-header-icon-button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 0; }
+/* Header filter button: a line magnifier instead of the text glyph */
+.fx-treegrid-theme-modern .fx-treegrid-filter-button {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    color: #94a3b8;
+    font-size: 0;
+}
+.fx-treegrid-theme-modern .fx-treegrid-filter-button::before {
+    content: "";
+    width: 13px;
+    height: 13px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M20 20l-4.6-4.6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M20 20l-4.6-4.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fx-treegrid-theme-modern .fx-treegrid-header-cell:hover .fx-treegrid-filter-button { color: #64748b; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-button.active { color: #2563eb; font-weight: inherit; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-button:is(:hover, :focus-visible) { outline: none; background: #e2e8f0; color: #0f172a; }
+
+/* Body rows. Row selection paints the row; SelectionMode.Cell
+   (.fx-treegrid-select-cell) leaves the row unpainted and marks the current cell. */
+.fx-treegrid-theme-modern .fx-treegrid-cell { padding: 7px 12px; line-height: 20px; border-bottom-color: #eef2f6; border-right-color: #f1f5f9; }
+/* Long plain text ends with an ellipsis, also on the click target of an in-cell editor column. */
+.fx-treegrid-theme-modern .fx-treegrid-cell,
+.fx-treegrid-theme-modern .fx-treegrid-cell-edit-display { text-overflow: ellipsis; }
+.fx-treegrid-theme-modern .fx-treegrid-row.fx-treegrid-hover:hover { background: #f1f5f9 !important; }
+.fx-treegrid-theme-modern:not(.fx-treegrid-select-cell) .fx-treegrid-row.fx-treegrid-selected { background: #dbeafe !important; color: #1e3a8a; }
+.fx-treegrid-theme-modern:not(.fx-treegrid-select-cell) .fx-treegrid-row.fx-treegrid-selected:hover { background: #bfdbfe !important; }
+.fx-treegrid-theme-modern.fx-treegrid-select-cell .fx-treegrid-row.fx-treegrid-selected.fx-treegrid-hover:hover { background: transparent !important; }
+.fx-treegrid-theme-modern .fx-treegrid-parent-text { color: #0f172a; }
+.fx-treegrid-theme-modern:not(.fx-treegrid-select-cell) .fx-treegrid-row.fx-treegrid-selected .fx-treegrid-parent-text { color: inherit; }
+.fx-treegrid-theme-modern .fx-treegrid-empty { color: #64748b; font-style: normal; }
+.fx-treegrid-theme-modern .fx-treegrid-details-cell { background: #f8fafc; border-bottom-color: #eef2f6; }
+
+/* Frozen and check cells stay opaque; the frozen edge is drawn by the sticky
+   cell itself, because a collapsed table border does not move with it. */
+.fx-treegrid-theme-modern [data-tree-frozen="left"] { border-right-color: transparent; box-shadow: inset -1px 0 #e2e8f0; }
+.fx-treegrid-theme-modern [data-tree-frozen="right"] { border-left-color: transparent; box-shadow: inset 1px 0 #e2e8f0; }
+.fx-treegrid-theme-modern .fx-treegrid-row.fx-treegrid-hover:hover > :is([data-tree-frozen], .fx-treegrid-check-cell) { background: #f1f5f9; }
+.fx-treegrid-theme-modern:not(.fx-treegrid-select-cell) .fx-treegrid-row.fx-treegrid-selected > :is([data-tree-frozen], .fx-treegrid-check-cell) { background: #dbeafe; }
+.fx-treegrid-theme-modern:not(.fx-treegrid-select-cell) .fx-treegrid-row.fx-treegrid-selected:hover > :is([data-tree-frozen], .fx-treegrid-check-cell) { background: #bfdbfe; }
+.fx-treegrid-theme-modern.fx-treegrid-select-cell .fx-treegrid-row.fx-treegrid-selected > :is([data-tree-frozen], .fx-treegrid-check-cell) { background: #ffffff; }
+.fx-treegrid-theme-modern.fx-treegrid-select-cell .fx-treegrid-row.fx-treegrid-selected.fx-treegrid-checked > :is([data-tree-frozen], .fx-treegrid-check-cell) { background: #edf4ff; }
+.fx-treegrid-theme-modern.fx-treegrid-select-cell .fx-treegrid-row.fx-treegrid-selected > .fx-treegrid-cell-cursor { background: #eff6ff; box-shadow: inset 0 0 0 1px #3b82f6; }
+.fx-treegrid-theme-modern.fx-treegrid-select-cell .fx-treegrid-row.fx-treegrid-selected .fx-treegrid-cell-cursor > .fx-treegrid-cell-edit-host { box-shadow: inset 0 0 0 1px #3b82f6; }
+
+/* Expanders. The built-in box is a borderless 20px button; with no glyph of
+   the caller's it draws a chevron. ExpandIconStyle, ExpandIconTemplate and the
+   Triangle preset are left as set (no classes from C#). */
+.fx-treegrid-theme-modern .fx-treegrid-expand-modern {
+    width: 20px !important;
+    height: 20px !important;
+    margin-right: 6px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: #64748b !important;
+    font-family: inherit !important;
+    font-weight: 600 !important;
+}
+.fx-treegrid-theme-modern .fx-treegrid-expand-chevron { font-size: 0 !important; }
+.fx-treegrid-theme-modern .fx-treegrid-expand-chevron::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.75px 1.75px 0;
+    transform: translateX(-1px) rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+.fx-treegrid-theme-modern .fx-treegrid-expand-chevron.expanded::before { transform: translateY(-2px) rotate(45deg); }
+.fx-treegrid-theme-modern .fx-treegrid-expand-modern:hover { background: #e2e8f0 !important; color: #0f172a !important; }
+.fx-treegrid-theme-modern :is(.fx-treegrid-expand-modern, .fx-treegrid-leaf-modern)::after { display: none; }
+/* Leaf box: same footprint as the expander, so leaves line up with parent siblings. */
+.fx-treegrid-theme-modern .fx-treegrid-leaf-modern {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 20px !important;
+    height: 20px !important;
+    margin-right: 6px !important;
+    font-family: inherit;
+}
+.fx-treegrid-theme-modern.fx-treegrid-compact :is(.fx-treegrid-expand-modern, .fx-treegrid-leaf-modern) { width: 14px !important; height: 14px !important; margin-right: 2px !important; }
+.fx-treegrid-theme-modern.fx-treegrid-compact .fx-treegrid-expand-modern { border-radius: 4px !important; color: #64748b !important; }
+.fx-treegrid-theme-modern.fx-treegrid-compact .fx-treegrid-expand-chevron { font-size: 0 !important; }
+.fx-treegrid-theme-modern .fx-treegrid-expand-icon:not(.fx-treegrid-leaf-icon):hover { background: #e2e8f0; }
+
+/* Toolbar, rail and their menus */
+.fx-treegrid-theme-modern .fx-treegrid-toolbar {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: 44px;
+    min-height: 44px;
+    gap: 6px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #eef2f6;
+    background: #ffffff;
+}
+.fx-treegrid-theme-modern.fx-treegrid-toolbar-on .fx-treegrid-options-rail { top: 44px; }
+.fx-treegrid-theme-modern.fx-treegrid-toolbar-on .fx-treegrid-column-panel { top: 71px; }
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-button {
+    min-width: 28px;
+    height: 28px;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-button:not(.has-text) { padding: 0; }
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-button:is(:hover, :focus-visible):not(:disabled) { border-color: #cbd5e1; background: #f1f5f9; color: #0f172a; }
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-button:disabled { border-color: #e2e8f0; background: #ffffff; opacity: 0.5; box-shadow: none; }
+.fx-treegrid-theme-modern :is(.fx-treegrid-toolbar-glyph, .fx-treegrid-toolbar-menu-glyph) { color: #64748b; }
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-menu-arrow {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin: -3px 1px 0 2px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    color: #64748b;
+    font-size: 0;
+    transform: rotate(45deg);
+}
+.fx-treegrid-theme-modern :is(.fx-treegrid-toolbar-separator, .fx-treegrid-header-toolbar-separator) { height: 20px; margin: 0 4px; background: #e2e8f0; }
+.fx-treegrid-theme-modern .fx-treegrid-header-toolbar-button { border-radius: 4px; color: #64748b; }
+.fx-treegrid-theme-modern .fx-treegrid-header-toolbar-button:is(:hover, :focus-visible):not(:disabled) { border-color: transparent; background: #e2e8f0; color: #0f172a; }
+.fx-treegrid-theme-modern .fx-treegrid-header-toolbar-button:disabled { border-color: transparent; background: transparent; }
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-menu {
+    top: calc(100% + 4px);
+    min-width: 160px;
+    padding: 4px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-menu-item {
+    min-height: 30px;
+    gap: 8px;
+    padding: 5px 12px 5px 8px;
+    border-radius: 6px;
+    background: transparent;
+    color: #334155;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 400;
+}
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-menu-item:is(:hover, :focus-visible):not(:disabled) { background: #f1f5f9; color: #0f172a; }
+.fx-treegrid-theme-modern .fx-treegrid-toolbar-menu-item:disabled { color: #94a3b8; }
+.fx-treegrid-theme-modern .fx-treegrid-options-rail { padding-top: 6px; border-right-color: #eef2f6; background: #f8fafc; }
+.fx-treegrid-theme-modern .fx-treegrid-options-button {
+    width: 24px;
+    height: 24px;
+    border-color: #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.fx-treegrid-theme-modern .fx-treegrid-options-button::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Cpath d='M9.5 4.5v15M14.5 4.5v15'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Cpath d='M9.5 4.5v15M14.5 4.5v15'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fx-treegrid-theme-modern .fx-treegrid-options-button:is(:hover, :focus-visible) { outline: none; border-color: #cbd5e1; background: #f1f5f9; color: #0f172a; }
+
+/* Popups: header filter and column panel */
+.fx-treegrid-theme-modern :is(.fx-treegrid-filter-popup, .fx-treegrid-column-panel) {
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup { top: calc(100% + 4px); width: 260px; min-width: 0; gap: 6px; }
+.fx-treegrid-theme-modern .fx-treegrid-column-panel { width: 240px; }
+.fx-treegrid-theme-modern :is(.fx-treegrid-filter-title, .fx-treegrid-column-panel-title) { margin: 0 2px 2px; color: #0f172a; font-size: calc(12.5px * var(--fx-zoom, 1)); font-weight: 600; }
+.fx-treegrid-theme-modern .fx-treegrid-column-panel-title { margin-bottom: 8px; }
+.fx-treegrid-theme-modern .fx-treegrid-column-list { gap: 0; margin-top: 6px; }
+.fx-treegrid-theme-modern .fx-treegrid-column-list ::deep .fx-checkbox { min-height: 28px; gap: 8px; padding: 0 6px; border-radius: 6px; font-size: calc(13px * var(--fx-zoom, 1)); }
+.fx-treegrid-theme-modern .fx-treegrid-column-list ::deep .fx-checkbox:hover { background: #f1f5f9; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep input:not([type="checkbox"], [type="radio"], .fx-dropdown-input),
+.fx-treegrid-theme-modern .fx-treegrid-column-panel ::deep input:not([type="checkbox"], [type="radio"], .fx-dropdown-input) {
+    box-sizing: border-box;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    padding: 3px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    outline: none;
+}
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep input:not([type="checkbox"], [type="radio"], .fx-dropdown-input):focus,
+.fx-treegrid-theme-modern .fx-treegrid-column-panel ::deep input:not([type="checkbox"], [type="radio"], .fx-dropdown-input):focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown-host { width: 100% !important; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-actions { gap: 6px; margin-top: 2px; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-actions ::deep .fx-button { min-width: 0; height: 28px; padding: 0 12px; font-size: calc(12.5px * var(--fx-zoom, 1)); font-weight: 500; }
+/* ButtonControl buttons in the tree's own bars, popups and pager: the app's
+   --fx-btn-* values when it sets them, otherwise the Modern look. */
+.fx-treegrid-theme-modern :is(.fx-treegrid-edit-toolbar, .fx-treegrid-filter-popup, .fx-treegrid-edit-actions) ::deep .fx-button,
+.fx-treegrid-theme-modern-layer .fx-treegrid-pager ::deep .fx-button {
+    border: var(--fx-btn-border, 1px solid #e2e8f0);
+    border-color: var(--fx-btn-border-color, #e2e8f0);
+    border-radius: var(--fx-btn-radius, 8px);
+    background: var(--fx-btn-bg, #ffffff);
+    color: var(--fx-btn-color, #334155);
+    font-family: inherit;
+}
+/* The page font at 13px, as on the grid's Modern dialog buttons (the filter popup sets its own size above). */
+.fx-treegrid-theme-modern :is(.fx-treegrid-edit-toolbar, .fx-treegrid-edit-actions) ::deep .fx-button,
+.fx-treegrid-theme-modern-layer .fx-treegrid-pager ::deep .fx-button { font-size: calc(13px * var(--fx-zoom, 1)); font-weight: 500; }
+.fx-treegrid-theme-modern :is(.fx-treegrid-edit-toolbar, .fx-treegrid-filter-popup, .fx-treegrid-edit-actions) ::deep .fx-button:hover:not(:disabled),
+.fx-treegrid-theme-modern-layer .fx-treegrid-pager ::deep .fx-button:hover:not(:disabled) {
+    border: var(--fx-btn-hover-border, var(--fx-btn-border, 1px solid #cbd5e1));
+    border-color: var(--fx-btn-hover-border-color, #cbd5e1);
+    background: var(--fx-btn-hover-bg, #f1f5f9);
+}
+.fx-treegrid-theme-modern :is(.fx-treegrid-edit-toolbar, .fx-treegrid-filter-popup, .fx-treegrid-edit-actions) ::deep .fx-button:active:not(:disabled),
+.fx-treegrid-theme-modern-layer .fx-treegrid-pager ::deep .fx-button:active:not(:disabled) { background: var(--fx-btn-active-bg, #e2e8f0); }
+.fx-treegrid-theme-modern .fx-treegrid-edit-toolbar { padding: 8px 12px; border-bottom-color: #eef2f6; background: #ffffff; }
+.fx-treegrid-theme-modern .fx-treegrid-edit-actions td { background: #f8fafc; }
+/* Text editors of the inline edit row: the rounded box of the GridControl Modern row editors */
+.fx-treegrid-theme-modern .fx-treegrid-cell .fx-treegrid-editor ::deep .fx-form-item > :is(input:not([type="checkbox"], [type="radio"]), textarea) {
+    box-sizing: border-box;
+    height: 30px;
+    margin: 0;
+    padding: 0 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+    vertical-align: middle;
+}
+.fx-treegrid-theme-modern .fx-treegrid-cell .fx-treegrid-editor ::deep .fx-form-item > textarea { height: auto; min-height: 30px; padding: 5px 9px; }
+.fx-treegrid-theme-modern .fx-treegrid-cell .fx-treegrid-editor ::deep .fx-form-item > :is(input:not([type="checkbox"], [type="radio"]), textarea):focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-treegrid-theme-modern .fx-treegrid-cell .fx-treegrid-editor ::deep .fx-form-item > :is(input:not([type="checkbox"], [type="radio"]), textarea):disabled {
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #94a3b8;
+}
+.fx-treegrid-theme-modern .fx-treegrid-cell .fx-treegrid-editor ::deep .fx-form-item > :is(input:not([type="checkbox"], [type="radio"]), textarea)[aria-invalid="true"] {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+.fx-treegrid-theme-modern .fx-treegrid-drop-zone { border-color: #93c5fd; border-radius: 6px; background: #eff6ff; color: #1d4ed8; }
+.fx-treegrid-theme-modern .fx-treegrid-drop-zone:hover { background: #dbeafe; }
+.fx-treegrid-theme-modern-layer .fx-treegrid-pager { color: #475569; font-size: calc(13px * var(--fx-zoom, 1)); }
+
+/* Buttons of the tree's dialogs (Sort tree rows, edit, delete, move), as in the GridControl
+   Modern Sort dialog: white 30px buttons with the main action in blue. Fixed values, so the
+   app's --fx-btn-* look gives way here, as in the grid's dialogs. Only the sort dialog has
+   buttons in its body (Add level) and in its level rows (Up, Down, Remove). */
+.fx-treegrid-theme-modern-layer ::deep .fx-dialog :is(.fx-dialog-footer, .fx-dialog-body, .fx-treegrid-sort-level) > .fx-button {
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 500;
+    cursor: pointer;
+}
+.fx-treegrid-theme-modern-layer ::deep .fx-dialog :is(.fx-dialog-footer, .fx-dialog-body, .fx-treegrid-sort-level) > .fx-button:hover:not(:disabled) { border-color: #cbd5e1; background: #f1f5f9; color: #0f172a; }
+.fx-treegrid-theme-modern-layer ::deep .fx-dialog :is(.fx-dialog-footer, .fx-dialog-body, .fx-treegrid-sort-level) > .fx-button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.fx-treegrid-theme-modern-layer ::deep .fx-dialog :is(.fx-dialog-footer, .fx-dialog-body, .fx-treegrid-sort-level) > .fx-button:disabled { opacity: 0.45; cursor: default; }
+.fx-treegrid-theme-modern-layer ::deep .fx-dialog .fx-dialog-footer > .fx-button.fx-primary { border-color: #2563eb; background: #2563eb; color: #ffffff; font-weight: 600; }
+.fx-treegrid-theme-modern-layer ::deep .fx-dialog .fx-dialog-footer > .fx-button.fx-primary:hover:not(:disabled) { border-color: #1d4ed8; background: #1d4ed8; color: #ffffff; }
+/* Level rows line up with the Add level button under them. */
+.fx-treegrid-theme-modern-layer .fx-treegrid-sort-level { padding: 8px 0; }
+
+/* The tree's own check boxes */
+.fx-treegrid-theme-modern .fx-treegrid-check-cell ::deep .fx-checkbox input[type="checkbox"],
+.fx-treegrid-theme-modern .fx-treegrid-column-list ::deep .fx-checkbox input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    border-color: #cbd5e1;
+    border-radius: 4px;
+    background: #ffffff;
+}
+.fx-treegrid-theme-modern .fx-treegrid-check-cell ::deep .fx-checkbox input[type="checkbox"]:is(:checked, :indeterminate),
+.fx-treegrid-theme-modern .fx-treegrid-column-list ::deep .fx-checkbox input[type="checkbox"]:is(:checked, :indeterminate),
+.fx-treegrid-theme-modern .fx-treegrid-check-cell ::deep .fx-checkbox.fx-checkbox-indeterminate input[type="checkbox"] { border-color: #2563eb; background: #2563eb; }
+.fx-treegrid-theme-modern .fx-treegrid-check-cell ::deep .fx-checkbox input[type="checkbox"]::after,
+.fx-treegrid-theme-modern .fx-treegrid-column-list ::deep .fx-checkbox input[type="checkbox"]::after { border-color: #ffffff; }
+.fx-treegrid-theme-modern .fx-treegrid-check-cell ::deep .fx-checkbox input[type="checkbox"]:focus-visible,
+.fx-treegrid-theme-modern .fx-treegrid-column-list ::deep .fx-checkbox input[type="checkbox"]:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+
+/* Dropdowns in the filter popup and the tree's dialogs */
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown-host,
+.fx-treegrid-theme-modern-layer ::deep .fx-dropdown-host { font-family: inherit; font-size: calc(13px * var(--fx-zoom, 1)); line-height: 20px; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown,
+.fx-treegrid-theme-modern-layer ::deep .fx-dropdown {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 30px 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+}
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep :is(.fx-dropdown:focus, .fx-dropdown.fx-dropdown-editable:focus-within),
+.fx-treegrid-theme-modern-layer ::deep :is(.fx-dropdown:focus, .fx-dropdown.fx-dropdown-editable:focus-within) { outline: none; border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown-arrow,
+.fx-treegrid-theme-modern-layer ::deep .fx-dropdown-arrow { width: 28px; border-left: 0; background: transparent; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown-arrow::before,
+.fx-treegrid-theme-modern-layer ::deep .fx-dropdown-arrow::before {
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -5px 0 0 -4px;
+    border: solid #64748b;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown-panel,
+.fx-treegrid-theme-modern-layer ::deep .fx-dropdown-panel {
+    margin: 3px 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown-option,
+.fx-treegrid-theme-modern-layer ::deep .fx-dropdown-option { min-height: 24px; padding: 2px 10px; background: transparent; color: #334155; line-height: 20px; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep :is(.fx-dropdown-option.highlighted, .fx-dropdown-panel[data-fx-hover-active] .fx-dropdown-option[data-fx-hover]),
+.fx-treegrid-theme-modern-layer ::deep :is(.fx-dropdown-option.highlighted, .fx-dropdown-panel[data-fx-hover-active] .fx-dropdown-option[data-fx-hover]) { background: #eff6ff; color: #1d4ed8; }
+.fx-treegrid-theme-modern .fx-treegrid-filter-popup ::deep .fx-dropdown-panel[data-fx-hover-active] .fx-dropdown-option.highlighted:not([data-fx-hover]),
+.fx-treegrid-theme-modern-layer ::deep .fx-dropdown-panel[data-fx-hover-active] .fx-dropdown-option.highlighted:not([data-fx-hover]) { background: transparent; color: #334155; }
+
+/* Header menu (ContextMenuControl), reached through the layer */
+.fx-treegrid-theme-modern-layer ::deep :is(.fx-context-menu, .fx-context-submenu) {
+    padding: 4px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu { font-family: inherit; font-size: calc(13px * var(--fx-zoom, 1)); line-height: 1.4; }
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-item {
+    min-height: 30px;
+    padding: 5px 30px 5px 10px;
+    border-radius: 6px;
+    color: #334155;
+    line-height: 20px;
+}
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-item:is(:hover, :focus-visible):not(:disabled),
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-item-host.has-submenu:is(:hover, :focus-within) > .fx-context-menu-item:not(:disabled) { background: #f1f5f9; color: #0f172a; }
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-item:disabled { color: #94a3b8; }
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-item-icon { position: absolute; top: 50%; right: 10px; color: #2563eb; transform: translateY(-50%); }
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-section { padding: 8px 10px 4px; color: #64748b; font-size: calc(11.5px * var(--fx-zoom, 1)); font-weight: 600; line-height: 16px; }
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-section:not(:first-child) { margin-top: 4px; border-top: 1px solid #eef2f6; }
+.fx-treegrid-theme-modern-layer ::deep .fx-context-menu-separator { margin: 4px 6px; border-top-color: #eef2f6; }

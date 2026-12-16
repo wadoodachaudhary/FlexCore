@@ -380,7 +380,7 @@
                                         {
                                             @* Glyph + style path — covers PlusMinus preset
                                                AND any caller that supplied custom glyph strings. *@
-                                            <span class="fx-treegrid-expand-icon fx-treegrid-expand-icon-plusminus @(DisplayExpanded(node) ? "expanded" : "collapsed")"
+                                            <span class="fx-treegrid-expand-icon fx-treegrid-expand-icon-plusminus @((DisplayExpanded(node) ? "expanded" : "collapsed") + ModernExpandIconCss)"
                                                   style="@ResolveExpandIconStyle() @(IsCompact ? ";height:12px;width:12px;line-height:1;margin-right:2px;font-size:calc(13px * var(--fx-zoom, 1));" : "")"
                                                   @onclick="() => HandleExpandIconClick(node, currentIdx)"
                                                   @onclick:stopPropagation="true">
@@ -447,14 +447,14 @@
                                         }
                                         else if (LeafGlyph != null)
                                         {
-                                            <span class="fx-treegrid-expand-icon fx-treegrid-leaf-icon"
+                                            <span class="@("fx-treegrid-expand-icon fx-treegrid-leaf-icon" + ModernLeafIconCss)"
                                                   style="@ResolveLeafIconStyle() @(IsCompact ? ";height:10px;width:10px;margin-right:2px;" : "")">@LeafGlyph</span>
                                         }
                                         else if (NodeExpandIconStyle == GroupExpandIconStyle.PlusMinus)
                                         {
                                             @* Invisible placeholder of identical width so
                                                leaf cells align with parent siblings. *@
-                                            <span class="fx-treegrid-expand-icon fx-treegrid-leaf-icon fx-treegrid-leaf-plusminus"
+                                            <span class="@("fx-treegrid-expand-icon fx-treegrid-leaf-icon fx-treegrid-leaf-plusminus" + ModernLeafIconCss)"
                                                   style="@ResolveLeafIconStyle() @(IsCompact ? ";height:10px;width:10px;margin-right:2px;" : "")"></span>
 
                                             @if (ShowLeafNodeIcons && GetNodeIcon != null)
@@ -648,108 +648,123 @@
     }
 </div>
 
-@if (_operationError is not null && !_editDialog && !_moveDialog) { <AlertControl Text="@_operationError" /> }
-@if (_loadError is not null) { <AlertControl Text="@_loadError" /> }
-@if (AllowPaging)
+@* Modern theme: the menu, dialogs and pager render outside the root element, so a
+   contents-only layer carries the theme class to them. *@
+@if (Theme == GridTheme.Modern)
 {
-    <div class="fx-treegrid-pager" role="navigation" aria-label="Tree grid pages">
-        <ButtonControl Disabled="@(CurrentPage <= 1)" OnClick="() => GoToPageAsync(CurrentPage - 1)">Previous page</ButtonControl>
-        <span role="status">Page @CurrentPage of @PageCount · @VisibleNodes.Count() rows</span>
-        <ButtonControl Disabled="@(CurrentPage >= PageCount)" OnClick="() => GoToPageAsync(CurrentPage + 1)">Next page</ButtonControl>
-    </div>
+    <div class="fx-treegrid-theme-modern-layer" style="display:contents">@RenderOverlays()</div>
 }
-<ContextMenuControl @bind-Visible="_headerMenu" X="@_menuX" Y="@_menuY">
-    @if (_menuColumn is not null)
-    {
-        <ContextMenuSectionControl Text="@($"Columns · {_menuColumn.DisplayHeader}")" />
-        <ContextMenuItemControl Text="Freeze left" OnClick="() => FreezeColumnAsync(_menuColumn.Field, FrozenColumnPosition.Left)" />
-        <ContextMenuItemControl Text="Freeze right" OnClick="() => FreezeColumnAsync(_menuColumn.Field, FrozenColumnPosition.Right)" />
-        <ContextMenuItemControl Text="Unfreeze column" OnClick="() => FreezeColumnAsync(_menuColumn.Field, null)" />
-        @if (AllowColumnAutoFit && _menuColumn.AllowAutoFit)
-        {
-            <ContextMenuItemControl Text="Best Fit" OnClick="() => HeaderMenuBestFitAsync(_menuColumn)" />
-        }
-    }
-    @if (AllowColumnAutoFit)
-    {
-        <ContextMenuSectionControl Text="Columns" />
-        <ContextMenuItemControl Text="Best Fit All Columns" OnClick="HeaderMenuBestFitAllAsync" />
-        <ContextMenuItemControl Text="Best Fit to Grid" OnClick="HeaderMenuBestFitToGridAsync" />
-        <ContextMenuItemControl Text="Page Width" Icon="@(IsPageWidth ? "\u2713" : " ")" OnClick="HeaderMenuTogglePageWidthAsync" />
-    }
-    @if (AllowRowDragAndDrop && _selectedItem is not null)
-    {
-        <ContextMenuSectionControl Text="Move selected row" />
-        <ContextMenuItemControl Text="Indent" OnClick="IndentSelectedAsync" />
-        <ContextMenuItemControl Text="Outdent" OnClick="OutdentSelectedAsync" />
-        <ContextMenuItemControl Text="Move row…" OnClick="OpenMoveDialog" />
-    }
-    <ContextMenuSectionControl Text="Hierarchy" />
-    <ContextMenuItemControl Text="Expand all" OnClick="ExpandAllAsync" />
-    <ContextMenuItemControl Text="Collapse all" OnClick="CollapseAllAsync" />
-    @if (AllowSorting)
-    {
-        <ContextMenuSectionControl Text="Sorting" />
-        <ContextMenuItemControl Text="Custom sort…" OnClick="OpenSortDialogAsync" />
-        <ContextMenuItemControl Text="Clear sorting" OnClick="() => SetSortsAsync([])" />
-    }
-    @if (AllowFiltering) { <ContextMenuItemControl Text="Clear filters" OnClick="ClearFiltersAsync" /> }
-</ContextMenuControl>
-<DialogControl @bind-Visible="_sortDialog" Header="Sort tree rows" Width="640px">
-    <ChildContent>
-        <p>Sort siblings at each level. The first row has the highest priority.</p>
-        @foreach (var level in _sortDraft)
-        {
-            <div @key="level" class="fx-treegrid-sort-level">
-                <DropDownListControl TItem="Choice<string>" TValue="string" DataSource="@SortColumns" TextFieldName="Text" ValueFieldName="Value"
-                    @bind-Value="level.Field" AriaLabel="Sort column" Width="180px" />
-                <DropDownListControl TItem="SortDirection" TValue="SortDirection" DataSource="@(Enum.GetValues<SortDirection>())"
-                    @bind-Value="level.Direction" AriaLabel="Sort direction" Width="140px" />
-                <ButtonControl OnClick="() => MoveSortLevel(level, -1)" Disabled="@(_sortDraft.IndexOf(level) == 0)">Up</ButtonControl>
-                <ButtonControl OnClick="() => MoveSortLevel(level, 1)" Disabled="@(_sortDraft.IndexOf(level) == _sortDraft.Count - 1)">Down</ButtonControl>
-                <ButtonControl OnClick="() => _sortDraft.Remove(level)">Remove</ButtonControl>
-            </div>
-        }
-        <ButtonControl OnClick="AddSortLevel" Disabled="@((!AllowMultiSorting && _sortDraft.Count >= 1) || _sortDraft.Count >= SortColumns.Count)">Add level</ButtonControl>
-        @if (_sortError is not null) { <AlertControl Text="@_sortError" /> }
-    </ChildContent>
-    <FooterContent>
-        <ButtonControl OnClick="() => _sortDialog = false">Cancel</ButtonControl>
-        <ButtonControl OnClick="ApplySortDialogAsync">Apply sort</ButtonControl>
-    </FooterContent>
-</DialogControl>
-
-<DialogControl Visible="@_editDialog" VisibleChanged="EditDialogVisibleChangedAsync" Header="@(_activeEdit?.IsNew == true ? "Add tree row" : "Edit tree row")" Width="560px" CloseOnOverlayClick="false">
-    <ChildContent>
-        @if (_activeEdit is {} session)
-        {
-            <div class="fx-treegrid-edit-form" @key="session" @onkeydown:stopPropagation="true">
-                @foreach (var col in _columns.Where(CanEditColumn)) { @RenderBuiltInEditor(session, col, true) }
-                <CascadingValue Value="session.Context">
-                    @if (EditValidatorTemplate is not null) { @EditValidatorTemplate(session.Context) }
-                    <ValidationSummaryControl />
-                </CascadingValue>
-            </div>
-        }
-        @if (_operationError is not null) { <AlertControl Text="@_operationError" /> }
-    </ChildContent>
-    <FooterContent><ButtonControl OnClick="CancelEditAsync">Cancel row</ButtonControl><ButtonControl OnClick="CommitEditorAsync">@(EditSettingsRef?.Mode == EditMode.Batch ? "Stage row" : "Save row")</ButtonControl></FooterContent>
-</DialogControl>
-<DialogControl @bind-Visible="_deleteDialog" Header="Delete tree rows" Width="420px">
-    <ChildContent><p>Delete the selected rows and all their descendants?</p></ChildContent>
-    <FooterContent><ButtonControl OnClick="() => _deleteDialog = false">Cancel</ButtonControl><ButtonControl OnClick="ConfirmDeleteAsync">Delete rows</ButtonControl></FooterContent>
-</DialogControl>
-<DialogControl @bind-Visible="_moveDialog" Header="Move tree row" Width="500px">
-    <ChildContent>
-        <p>Move the selected row and its descendants.</p>
-        <DropDownListControl TItem="Choice<string>" TValue="string" DataSource="@MoveTargets" TextFieldName="Text" ValueFieldName="Value" @bind-Value="_moveTarget" AriaLabel="Destination row" Width="100%" />
-        <DropDownListControl TItem="TreeDropPosition" TValue="TreeDropPosition" DataSource="@(Enum.GetValues<TreeDropPosition>())" @bind-Value="_movePosition" AriaLabel="Drop position" />
-        @if (_operationError is not null) { <AlertControl Text="@_operationError" /> }
-    </ChildContent>
-    <FooterContent><ButtonControl OnClick="() => _moveDialog = false">Cancel</ButtonControl><ButtonControl OnClick="ApplyMoveDialogAsync">Move</ButtonControl></FooterContent>
-</DialogControl>
+else
+{
+    @RenderOverlays()
+}
 
 @code {
+    // Messages, pager, header menu and dialogs that follow the root element.
+    private RenderFragment RenderOverlays() => __builder =>
+    {
+        @if (_operationError is not null && !_editDialog && !_moveDialog) { <AlertControl Text="@_operationError" /> }
+        @if (_loadError is not null) { <AlertControl Text="@_loadError" /> }
+        @if (AllowPaging)
+        {
+            <div class="fx-treegrid-pager" role="navigation" aria-label="Tree grid pages">
+                <ButtonControl Disabled="@(CurrentPage <= 1)" OnClick="() => GoToPageAsync(CurrentPage - 1)">Previous page</ButtonControl>
+                <span role="status">Page @CurrentPage of @PageCount · @VisibleNodes.Count() rows</span>
+                <ButtonControl Disabled="@(CurrentPage >= PageCount)" OnClick="() => GoToPageAsync(CurrentPage + 1)">Next page</ButtonControl>
+            </div>
+        }
+        <ContextMenuControl @bind-Visible="_headerMenu" X="@_menuX" Y="@_menuY">
+            @if (_menuColumn is not null)
+            {
+                <ContextMenuSectionControl Text="@($"Columns · {_menuColumn.DisplayHeader}")" />
+                <ContextMenuItemControl Text="Freeze left" OnClick="() => FreezeColumnAsync(_menuColumn.Field, FrozenColumnPosition.Left)" />
+                <ContextMenuItemControl Text="Freeze right" OnClick="() => FreezeColumnAsync(_menuColumn.Field, FrozenColumnPosition.Right)" />
+                <ContextMenuItemControl Text="Unfreeze column" OnClick="() => FreezeColumnAsync(_menuColumn.Field, null)" />
+                @if (AllowColumnAutoFit && _menuColumn.AllowAutoFit)
+                {
+                    <ContextMenuItemControl Text="Best Fit" OnClick="() => HeaderMenuBestFitAsync(_menuColumn)" />
+                }
+            }
+            @if (AllowColumnAutoFit)
+            {
+                <ContextMenuSectionControl Text="Columns" />
+                <ContextMenuItemControl Text="Best Fit All Columns" OnClick="HeaderMenuBestFitAllAsync" />
+                <ContextMenuItemControl Text="Best Fit to Grid" OnClick="HeaderMenuBestFitToGridAsync" />
+                <ContextMenuItemControl Text="Page Width" Icon="@(IsPageWidth ? "\u2713" : " ")" OnClick="HeaderMenuTogglePageWidthAsync" />
+            }
+            @if (AllowRowDragAndDrop && _selectedItem is not null)
+            {
+                <ContextMenuSectionControl Text="Move selected row" />
+                <ContextMenuItemControl Text="Indent" OnClick="IndentSelectedAsync" />
+                <ContextMenuItemControl Text="Outdent" OnClick="OutdentSelectedAsync" />
+                <ContextMenuItemControl Text="Move row…" OnClick="OpenMoveDialog" />
+            }
+            <ContextMenuSectionControl Text="Hierarchy" />
+            <ContextMenuItemControl Text="Expand all" OnClick="ExpandAllAsync" />
+            <ContextMenuItemControl Text="Collapse all" OnClick="CollapseAllAsync" />
+            @if (AllowSorting)
+            {
+                <ContextMenuSectionControl Text="Sorting" />
+                <ContextMenuItemControl Text="Custom sort…" OnClick="OpenSortDialogAsync" />
+                <ContextMenuItemControl Text="Clear sorting" OnClick="() => SetSortsAsync([])" />
+            }
+            @if (AllowFiltering) { <ContextMenuItemControl Text="Clear filters" OnClick="ClearFiltersAsync" /> }
+        </ContextMenuControl>
+        <DialogControl @bind-Visible="_sortDialog" Header="Sort tree rows" Width="640px">
+            <ChildContent>
+                <p>Sort siblings at each level. The first row has the highest priority.</p>
+                @foreach (var level in _sortDraft)
+                {
+                    <div @key="level" class="fx-treegrid-sort-level">
+                        <DropDownListControl TItem="Choice<string>" TValue="string" DataSource="@SortColumns" TextFieldName="Text" ValueFieldName="Value"
+                            @bind-Value="level.Field" AriaLabel="Sort column" Width="180px" />
+                        <DropDownListControl TItem="SortDirection" TValue="SortDirection" DataSource="@(Enum.GetValues<SortDirection>())"
+                            @bind-Value="level.Direction" AriaLabel="Sort direction" Width="140px" />
+                        <ButtonControl OnClick="() => MoveSortLevel(level, -1)" Disabled="@(_sortDraft.IndexOf(level) == 0)">Up</ButtonControl>
+                        <ButtonControl OnClick="() => MoveSortLevel(level, 1)" Disabled="@(_sortDraft.IndexOf(level) == _sortDraft.Count - 1)">Down</ButtonControl>
+                        <ButtonControl OnClick="() => _sortDraft.Remove(level)">Remove</ButtonControl>
+                    </div>
+                }
+                <ButtonControl OnClick="AddSortLevel" Disabled="@((!AllowMultiSorting && _sortDraft.Count >= 1) || _sortDraft.Count >= SortColumns.Count)">Add level</ButtonControl>
+                @if (_sortError is not null) { <AlertControl Text="@_sortError" /> }
+            </ChildContent>
+            <FooterContent>
+                <ButtonControl OnClick="() => _sortDialog = false">Cancel</ButtonControl>
+                <ButtonControl CssClass="@ModernPrimaryButtonCss" OnClick="ApplySortDialogAsync">Apply sort</ButtonControl>
+            </FooterContent>
+        </DialogControl>
+
+        <DialogControl Visible="@_editDialog" VisibleChanged="EditDialogVisibleChangedAsync" Header="@(_activeEdit?.IsNew == true ? "Add tree row" : "Edit tree row")" Width="560px" CloseOnOverlayClick="false">
+            <ChildContent>
+                @if (_activeEdit is {} session)
+                {
+                    <div class="fx-treegrid-edit-form" @key="session" @onkeydown:stopPropagation="true">
+                        @foreach (var col in _columns.Where(CanEditColumn)) { @RenderBuiltInEditor(session, col, true) }
+                        <CascadingValue Value="session.Context">
+                            @if (EditValidatorTemplate is not null) { @EditValidatorTemplate(session.Context) }
+                            <ValidationSummaryControl />
+                        </CascadingValue>
+                    </div>
+                }
+                @if (_operationError is not null) { <AlertControl Text="@_operationError" /> }
+            </ChildContent>
+            <FooterContent><ButtonControl OnClick="CancelEditAsync">Cancel row</ButtonControl><ButtonControl CssClass="@ModernPrimaryButtonCss" OnClick="CommitEditorAsync">@(EditSettingsRef?.Mode == EditMode.Batch ? "Stage row" : "Save row")</ButtonControl></FooterContent>
+        </DialogControl>
+        <DialogControl @bind-Visible="_deleteDialog" Header="Delete tree rows" Width="420px">
+            <ChildContent><p>Delete the selected rows and all their descendants?</p></ChildContent>
+            <FooterContent><ButtonControl OnClick="() => _deleteDialog = false">Cancel</ButtonControl><ButtonControl OnClick="ConfirmDeleteAsync">Delete rows</ButtonControl></FooterContent>
+        </DialogControl>
+        <DialogControl @bind-Visible="_moveDialog" Header="Move tree row" Width="500px">
+            <ChildContent>
+                <p>Move the selected row and its descendants.</p>
+                <DropDownListControl TItem="Choice<string>" TValue="string" DataSource="@MoveTargets" TextFieldName="Text" ValueFieldName="Value" @bind-Value="_moveTarget" AriaLabel="Destination row" Width="100%" />
+                <DropDownListControl TItem="TreeDropPosition" TValue="TreeDropPosition" DataSource="@(Enum.GetValues<TreeDropPosition>())" @bind-Value="_movePosition" AriaLabel="Drop position" />
+                @if (_operationError is not null) { <AlertControl Text="@_operationError" /> }
+            </ChildContent>
+            <FooterContent><ButtonControl OnClick="() => _moveDialog = false">Cancel</ButtonControl><ButtonControl CssClass="@ModernPrimaryButtonCss" OnClick="ApplyMoveDialogAsync">Move</ButtonControl></FooterContent>
+        </DialogControl>
+    };
+
     private RenderFragment RenderBuiltInEditor(TreeGridEditSession<TValue> session, TreeGridColumn col, bool showLabel) => __builder =>
     {
         <div class="fx-treegrid-editor @(EditSettingsRef?.Mode == EditMode.Batch && !_editDialog ? "fx-treegrid-batch-editor" : "")" @key="(session, col.Field)" @onclick:stopPropagation="true" @ondblclick:stopPropagation="true" @onkeydown="e => col.EditTemplate is not null ? EditorKeyDownAsync(e) : Task.CompletedTask" @onkeydown:stopPropagation="true">

@@ -4709,3 +4709,1438 @@ td.fx-row-selector-cell-flat.fx-row-selector-emphasis {
     font-size: calc(10px * var(--fx-zoom, 1));
     font-weight: 600;
 }
+
+/* ── Modern theme (GridTheme.Modern) ─────────────────────────────────
+   Opt-in: every rule below needs .fx-grid-theme-modern, so the default
+   look is unchanged. Colors go through the --fx-grid-* variables, so
+   GridLines, Density and the per-grid color parameters keep working
+   (the GridLines and Density rules after this block restate what the
+   root variables would otherwise override).
+   ::deep reaches cells and icons built in C# (no scope attribute). */
+.fx-grid.fx-grid-theme-modern {
+    --fx-grid-font-size: 13px;
+    --fx-grid-header-font-size: 12.5px;
+    --fx-grid-bg: #ffffff;
+    --fx-grid-text-color: #334155;
+    --fx-grid-border-color: #e2e8f0;
+    --fx-grid-line-color: #eef2f6;
+    --fx-grid-table-border-color: #e2e8f0;
+    --fx-grid-cell-border-color: #eef2f6;
+    --fx-grid-cell-border-right-color: #f1f5f9;
+    --fx-grid-header-bg: #f8fafc;
+    --fx-grid-header-hover-bg: #f1f5f9;
+    --fx-grid-header-selected-bg: #e2e8f0;
+    --fx-grid-header-text-color: #0f172a;
+    --fx-grid-header-border-color: #e2e8f0;
+    --fx-grid-header-highlight-color: #f8fafc;
+    --fx-grid-header-shadow-color: #eef2f6;
+    --fx-grid-footer-bg: #f8fafc;
+    --fx-grid-footer-border-color: #e2e8f0;
+    --fx-grid-row-hover-bg: #f1f5f9;
+    --fx-grid-alt-row-bg: #fafbfd;
+    --fx-grid-selected-row-bg: #dbeafe;
+    --fx-grid-selected-row-hover-bg: #bfdbfe;
+    --fx-grid-selected-row-border: #93c5fd;
+    --fx-grid-selected-row-color: #1e3a8a;
+    --fx-grid-selected-cell-bg: #eff6ff;
+    --fx-grid-cell-selected-row-bg: #eff6ff;
+    --fx-grid-selected-cell-border: #3b82f6;
+    --fx-grid-active-cell-border: #3b82f6;
+    --fx-grid-editing-cell-border: #2563eb;
+    --fx-grid-filter-mark-color: #2563eb;
+    --fx-grid-link-color: #2563eb;
+    --fx-grid-checkbox-accent: #2563eb;
+    --fx-grid-group-item-text-color: #0f172a;
+    --fx-grid-scrollbar-track-bg: #f8fafc;
+    --fx-grid-scrollbar-thumb-bg: #cbd5e1;
+    --fx-grid-scrollbar-border-color: #eef2f6;
+    --fx-grid-scrollbar-button-arrow: #94a3b8;
+    --fx-grid-modern-icon: #64748b;
+    --fx-grid-modern-icon-hover-bg: #e2e8f0;
+    font-family: var(--fx-grid-font-family, inherit);
+    line-height: 1.4;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(input, select, textarea, button) { font-family: inherit; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cell :is(input, select, textarea) { font-size: inherit; }
+
+/* Header: flat, semibold, one hairline under it */
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell {
+    padding: 9px 12px;
+    font-weight: 600;
+    line-height: 20px;
+    border-color: var(--fx-grid-header-shadow-color);
+    border-top-color: transparent;
+    border-left-color: transparent;
+    border-bottom-color: var(--fx-grid-header-border-color);
+}
+/* Narrow utility headers (detail expander, row selector, row handle, check box) keep their width */
+.fx-grid.fx-grid-theme-modern ::deep th:is(.fx-detail-expand-header-cell, .fx-row-selector-header-cell, .fx-row-reorder-header-cell, .fx-checkbox-cell).fx-header-cell.fx-header-cell {
+    padding-left: 0;
+    padding-right: 0;
+    text-align: center;
+}
+/* The grouped column's placeholder header keeps the header padding (.fx-group-indent zeroes it) */
+.fx-grid.fx-grid-theme-modern ::deep th.fx-header-cell.fx-group-indent { padding: 9px 12px !important; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-column-header-band-row .fx-header-cell { font-size: inherit; color: #475569; }
+/* line-height 1 keeps a sorted header as tall as an unsorted one */
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-icon { color: var(--fx-grid-link-color); line-height: 1; vertical-align: middle; }
+/* Header filter icon: the theme's blue and a rounder box on hover, focus and when filtered */
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-icon { border-radius: 4px; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-header-cell:hover .fx-filter-icon, .fx-header-cell:focus-within .fx-filter-icon, .fx-filter-icon:hover, .fx-filter-icon.active) {
+    color: #2563eb;
+    background: #eff6ff;
+}
+/* Header icons stay inside the header: each icon the header shows takes its box (with its
+   margin) off the text's room, so the text ends in an ellipsis before an icon is pushed under
+   the resize handle or the next header. The sort arrow and the sort index get fixed boxes, so
+   the room they take does not depend on the font: arrow 4px + 8px, index 4px + 12px, clear
+   badge 4px + 12px, magnifier 4px + 14px, column menu button 3px + 16px. When an icon follows
+   the text, the icon's own margin is the gap (the text drops its 4px), and the header's right
+   padding comes down to the resize handle's 6px inside the column (the last column keeps 12px,
+   because its handle sits wholly inside it). A HeaderSuffixTemplate is the app's own content
+   and is not counted. GridControl's Best Fit measures these same boxes under Modern. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell > .fx-header-text {
+    margin-right: var(--fx-grid-modern-header-text-gap, 4px);
+    max-width: calc(100% - var(--fx-grid-modern-header-text-gap, 4px) - var(--fx-grid-modern-header-sort-w, 0px) - var(--fx-grid-modern-header-index-w, 0px) - var(--fx-grid-modern-header-clear-w, 0px) - var(--fx-grid-modern-header-filter-w, 0px) - var(--fx-grid-modern-header-menu-w, 0px));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell:has(> .fx-header-text + :is(.fx-sort-icon, .fx-filter-clear, .fx-filter-icon, .fx-column-menu-button)) { --fx-grid-modern-header-text-gap: 0px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell:has(> :is(.fx-sort-icon, .fx-filter-clear, .fx-filter-icon, .fx-column-menu-button)):is(:not(:last-child), :not(.fx-resizable)) { padding-right: 6px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell > .fx-sort-icon { display: inline-block; width: calc(8px * var(--fx-zoom, 1)); text-align: center; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell > .fx-sort-index { display: inline-block; box-sizing: border-box; width: 12px; margin-left: 4px !important; line-height: 1; text-align: center; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell:has(> .fx-sort-icon) { --fx-grid-modern-header-sort-w: calc(4px + 8px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell:has(> .fx-sort-index) { --fx-grid-modern-header-index-w: 16px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell:has(> .fx-filter-clear) { --fx-grid-modern-header-clear-w: 16px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell:has(> .fx-filter-icon) { --fx-grid-modern-header-filter-w: 18px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-header-cell:has(> .fx-column-menu-button) { --fx-grid-modern-header-menu-w: 19px; }
+/* Column drop line while a header is dragged: the script colors it from ColumnReorderPipeColor
+   (the theme's blue by default, see GridControl.razor.cs) and draws a dark ring around it inline;
+   the ring gives way to a light one on the light Modern header */
+.fx-grid.fx-grid-theme-modern ::deep .fx-drag-drop-indicator { border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9) !important; }
+
+/* Body: roomy rows, opaque so frozen cells (background: inherit) cover what scrolls under them.
+   !important beats the inline padding GridColumn.GetCellStyle writes on every cell. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-cell:not(.fx-detail-expand-cell, .fx-row-selector-cell, .fx-row-reorder-cell) { padding: 7px 12px !important; line-height: 20px; }
+/* :where keeps the row fill at the lowest weight, so an app's own row classes (RowCssClassSelector) still color rows */
+:where(.fx-grid.fx-grid-theme-modern) ::deep :where(.fx-row) { background-color: var(--fx-grid-bg); }
+:where(.fx-grid.fx-grid-theme-modern) ::deep :where(.fx-row.fx-alt-row) { background-color: var(--fx-grid-alt-row-bg); }
+/* Hover for rows built in C# (grouped and provider-grouped rows carry no scope attribute) */
+.fx-grid.fx-grid-theme-modern ::deep .fx-row.fx-hover:not(.fx-selected):hover { background-color: var(--fx-grid-row-hover-bg) !important; }
+/* Frozen cells take the row's fill. Restates the inline background-color:inherit, which the
+   row-preview script can clear after a click; without it the cell turns transparent. */
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row > td.fx-cell[style*="sticky"] { background-color: inherit; }
+/* Separate borders: each sticky cell (frozen columns, the sticky header rows) paints its own
+   border, so no seam opens between frozen columns and nothing shows through a two-row header. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-table { border-collapse: separate; border-spacing: 0; }
+/* A frozen column's header stays sticky: the header markup appends position:relative after the
+   frozen style, which turns its left/right offset into a shift away from its column. */
+.fx-grid.fx-grid-theme-modern ::deep thead th.fx-header-cell[style*="sticky"] { position: sticky !important; }
+/* A selected row's active cell stays under frozen columns and the sticky header (both z-index 2) */
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row.fx-selected .fx-cell.fx-cell-active:not(.fx-batch-editing, [style*="sticky"]) { z-index: 1 !important; }
+/* Read-only check boxes in data cells stay legible: the disabled box keeps its own dimming,
+   not the extra inline opacity on its label as well */
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row > td.fx-cell .fx-checkbox[style*="opacity"] { opacity: 1 !important; }
+/* A block of selected cells reads as one fill; only the active cell keeps its ring */
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row.fx-cell-row-selected .fx-cell.fx-cell-selected:not(.fx-cell-active) { box-shadow: none !important; }
+.fx-grid.fx-grid-theme-modern.fx-grid-density-compact ::deep .fx-header-cell { padding: 5px 10px; line-height: 18px; }
+.fx-grid.fx-grid-theme-modern.fx-grid-density-compact ::deep .fx-cell:not(.fx-detail-expand-cell, .fx-row-selector-cell, .fx-row-reorder-cell) { padding: 3px 10px !important; line-height: 18px; }
+.fx-grid.fx-grid-theme-modern.fx-grid-density-compact ::deep th.fx-header-cell.fx-group-indent { padding: 5px 10px !important; }
+
+/* GridLines and Density: the root variables above outrank .fx-grid-lines-* and
+   .fx-grid-density-compact on the same element, so restate them for Modern. */
+.fx-grid.fx-grid-theme-modern.fx-grid-lines-none {
+    --fx-grid-cell-border-color: transparent;
+    --fx-grid-cell-border-right-color: transparent;
+}
+.fx-grid.fx-grid-theme-modern.fx-grid-lines-horizontal { --fx-grid-cell-border-right-color: transparent; }
+.fx-grid.fx-grid-theme-modern.fx-grid-lines-vertical {
+    --fx-grid-cell-border-color: transparent;
+    --fx-grid-cell-border-right-color: var(--fx-grid-line-color);
+}
+.fx-grid.fx-grid-theme-modern.fx-grid-density-compact {
+    --fx-grid-font-size: 12px;
+    --fx-grid-header-font-size: 12px;
+}
+
+/* Cell editors: the text box fills the cell and starts where the value did, at the cell's text size */
+.fx-grid.fx-grid-theme-modern ::deep .fx-cell.fx-batch-editing:not(.fx-batch-dropdown-editing) { padding: 0 !important; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cell.fx-batch-editing:not(.fx-batch-dropdown-editing) .fx-batch-input { font-size: inherit; padding-left: 12px; }
+/* Right-aligned values stay where they were shown; the 20px gap is only for the "..." edit button */
+.fx-grid.fx-grid-theme-modern ::deep .fx-cell.fx-batch-editing:not(.fx-batch-dropdown-editing):not(:has(.fx-cell-edit-btn)) .fx-batch-input { padding-right: 12px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-batch-dropdown.fx-dropdown { padding-left: 11px; border-color: var(--fx-grid-editing-cell-border); color: var(--fx-grid-text-color); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-batch-dropdown.fx-dropdown .fx-dropdown-arrow { width: 22px; border-left-color: #e2e8f0; background: #ffffff; color: var(--fx-grid-modern-icon); }
+/* Open list of the drop-down cell editor */
+.fx-grid.fx-grid-theme-modern ::deep .fx-batch-dropdown.fx-dropdown-host .fx-dropdown-panel {
+    padding: 4px;
+    border-color: #e2e8f0;
+    border-radius: 8px;
+    color: var(--fx-grid-text-color);
+    box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-batch-dropdown.fx-dropdown-host .fx-dropdown-option {
+    padding: 3px 9px;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    line-height: 20px;
+}
+/* Pending multi-row typing: the editing ring marks the cells; text keeps the cell's size */
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row .fx-cell.fx-typeahead-preview-cell.fx-typeahead-preview-cell {
+    font-size: inherit;
+    font-weight: 600;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-type-search-match {
+    background: #fde68a;
+    color: inherit;
+    outline: none;
+    border-radius: 3px;
+}
+
+/* Group rows and totals */
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-header-cell,
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-header-row .fx-group-header-cell {
+    font-size: inherit;
+    color: #0f172a;
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0;
+}
+/* Nesting indents and inline (ShowInGroupHeader) totals share the header row's fill */
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-header-row > td {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-header-row:hover > td,
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-header-row:hover .fx-group-header-cell { background: #f1f5f9 !important; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-count { font-size: inherit; color: #64748b; }
+/* Caption totals (built in C#, so the scoped base rule misses them) follow the total color too.
+   :where keeps the weight low, so a page's own rule for them still wins. */
+:where(.fx-grid.fx-grid-theme-modern) ::deep :where(.fx-group-caption-agg) { color: var(--fx-grid-group-total-text-color, inherit); }
+/* Totals take GroupTotalTextColor (through its variable) and fall back to the theme's text color */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-group-footer-row, .fx-aggregate-footer-row) .fx-aggregate-cell {
+    padding: 7px 12px;
+    font-size: inherit;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--fx-grid-group-total-text-color, #0f172a);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-group-footer-row, .fx-aggregate-footer-row) > td {
+    background: var(--fx-grid-footer-bg);
+    color: var(--fx-grid-group-total-text-color, #0f172a);
+    font-weight: 600;
+    border-top: 1px solid var(--fx-grid-footer-border-color);
+}
+
+/* Chevrons for group, detail and expand-all toggles. The glyph stays in the DOM for
+   screen readers; font-size 0 hides it, and !important beats the inline plus/minus box.
+   Group toggles get chevrons only with the built-in glyphs (-builtin): an explicit
+   CollapsedGlyph, ExpandedGlyph, ExpandIconStyle or ExpandIconTemplate is left as set. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-expand-icon.fx-group-expand-icon-builtin,
+.fx-grid.fx-grid-theme-modern ::deep .fx-detail-expand-btn,
+.fx-grid.fx-grid-theme-modern ::deep .fx-expand-all-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 20px !important;
+    height: 20px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: var(--fx-grid-modern-icon) !important;
+    font-size: 0 !important;
+    vertical-align: middle;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-expand-icon.fx-group-expand-icon-builtin::before,
+.fx-grid.fx-grid-theme-modern ::deep .fx-detail-expand-btn::before,
+.fx-grid.fx-grid-theme-modern ::deep .fx-expand-all-btn::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.75px 1.75px 0;
+    transform: translateX(-1px) rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-expand-icon.fx-group-expand-icon-builtin.expanded::before,
+.fx-grid.fx-grid-theme-modern ::deep .fx-detail-expand-btn[aria-expanded="true"]::before,
+.fx-grid.fx-grid-theme-modern ::deep .fx-expand-all-btn[aria-expanded="true"]::before { transform: translateY(-2px) rotate(45deg); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-expand-icon.fx-group-expand-icon-builtin:hover,
+.fx-grid.fx-grid-theme-modern ::deep .fx-detail-expand-btn:hover,
+.fx-grid.fx-grid-theme-modern ::deep .fx-expand-all-btn:hover { background: var(--fx-grid-modern-icon-hover-bg) !important; color: #0f172a !important; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-detail-row { background-color: #f8fafc; }
+
+/* Toolbar, group bar and their buttons */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-toolbar, .fx-group-drop-area) {
+    background: #ffffff;
+    border-bottom-color: #eef2f6;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-drop-hint { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-toolbar-btn, .fx-grid-toolbar-icon-btn, .fx-group-expand-collapse-btn, .fx-group-clear-all-btn) {
+    border-color: #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-toolbar-btn, .fx-grid-toolbar-icon-btn, .fx-group-expand-collapse-btn):hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-clear-all-btn:hover { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+/* Line icons for the group bar's text and emoji glyphs; a state class says which way the toggle goes */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-group-expand-collapse-btn:not(.fx-clear-all-filters-btn), .fx-group-clear-all-btn) { font-size: 0; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-group-expand-collapse-btn:not(.fx-clear-all-filters-btn), .fx-group-clear-all-btn)::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    -webkit-mask: var(--fx-grid-modern-mask) center / contain no-repeat;
+    mask: var(--fx-grid-modern-mask) center / contain no-repeat;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-expand-collapse-btn.fx-group-toggle-expanded,
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-expand-collapse-btn:not(.fx-clear-all-filters-btn, .fx-group-toggle-collapsed) {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 20l5-5 5 5M7 4l5 5 5-5'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-expand-collapse-btn.fx-group-toggle-collapsed {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 15l5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-clear-all-btn {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-provider-group-more {
+    appearance: none;
+    margin: 6px 0;
+    padding: 5px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font: inherit;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-provider-group-more:hover { background: #dbeafe; }
+
+/* Pager and row count. The pager wraps on narrow grids so the page-size box stays reachable. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pager {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    min-height: 0;
+    padding: 6px 12px;
+    background: #ffffff;
+    border-top-color: #eef2f6;
+    box-shadow: none;
+    color: #475569;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-pager-info { color: #64748b; }
+/* The page buttons wrap too, so the last one never sits on the grid's edge; on a phone they sit
+   closer, so the usual nine fit on one line of a full-width grid */
+.fx-grid.fx-grid-theme-modern ::deep .fx-pager-nav { flex-wrap: wrap; gap: 4px; min-width: 0; }
+@media (max-width: 480px) {
+    .fx-grid.fx-grid-theme-modern ::deep .fx-grid-pager { padding-left: 8px; padding-right: 8px; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-pager-nav { column-gap: 2px; }
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-pager-btn {
+    min-width: calc(28px * var(--fx-zoom, 1));
+    height: calc(28px * var(--fx-zoom, 1));
+    padding: 0 8px;
+    border-color: #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: none;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-pager-btn:hover:not(:disabled) { background: #f1f5f9; border-color: #cbd5e1; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-pager-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-pager-btn:disabled { background: #ffffff; border-color: #eef2f6; color: #cbd5e1; opacity: 1; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-pager-btn.fx-pager-active {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #1d4ed8 !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+/* Row count: the grid's own font in a strip tall enough for it, clear of the rounded corner */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-row-count {
+    min-height: 0;
+    padding: 4px 12px;
+    border-top-color: #eef2f6;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-row-count-text {
+    color: #64748b;
+    font-family: inherit;
+    font-size: calc(11px * var(--fx-zoom, 1)) !important;
+    line-height: calc(16px * var(--fx-zoom, 1));
+    opacity: 1;
+}
+
+/* Card shadow stays while focus is inside the grid (the base rule clears focus shadows) */
+.fx-grid.fx-grid-theme-modern:focus,
+.fx-grid.fx-grid-theme-modern:focus-visible,
+.fx-grid.fx-grid-theme-modern:focus-within {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Edge of the frozen columns: a firmer line and a soft shadow on the last left-frozen
+   and the first right-frozen cell, so scrolled values never run into them. */
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row > td.fx-cell[style*="sticky"]:is([style*="left:"], [style*="left: "]):not(:has(+ td[style*="sticky"]:is([style*="left:"], [style*="left: "]))) {
+    box-shadow: inset -1px 0 0 #e2e8f0, 6px 0 6px -6px rgba(15, 23, 42, 0.16);
+}
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row > td.fx-cell[style*="sticky"]:is([style*="right:"], [style*="right: "]):not(td[style*="sticky"]:is([style*="right:"], [style*="right: "]) + td) {
+    box-shadow: inset 1px 0 0 #e2e8f0, -6px 0 6px -6px rgba(15, 23, 42, 0.16);
+}
+/* The same edge on the band, header and filter rows, so it runs from the top of the grid down.
+   Header cells keep the line under them (the base header rule draws it with an inset shadow). */
+.fx-grid.fx-grid-theme-modern ::deep thead th.fx-header-cell[style*="sticky"]:is([style*="left:"], [style*="left: "]):not(:has(+ th[style*="sticky"]:is([style*="left:"], [style*="left: "]))) {
+    box-shadow: inset -1px 0 0 #e2e8f0, inset 0 -1px 0 var(--fx-grid-header-border-color), 6px 0 6px -6px rgba(15, 23, 42, 0.16);
+}
+.fx-grid.fx-grid-theme-modern ::deep thead th.fx-header-cell[style*="sticky"]:is([style*="right:"], [style*="right: "]):not(th[style*="sticky"]:is([style*="right:"], [style*="right: "]) + th) {
+    box-shadow: inset 1px 0 0 #e2e8f0, inset 0 -1px 0 var(--fx-grid-header-border-color), -6px 0 6px -6px rgba(15, 23, 42, 0.16);
+}
+.fx-grid.fx-grid-theme-modern ::deep thead th.fx-filter-cell[style*="sticky"]:is([style*="left:"], [style*="left: "]):not(:has(+ th[style*="sticky"]:is([style*="left:"], [style*="left: "]))) {
+    box-shadow: inset -1px 0 0 #e2e8f0, 6px 0 6px -6px rgba(15, 23, 42, 0.16);
+}
+.fx-grid.fx-grid-theme-modern ::deep thead th.fx-filter-cell[style*="sticky"]:is([style*="right:"], [style*="right: "]):not(th[style*="sticky"]:is([style*="right:"], [style*="right: "]) + th) {
+    box-shadow: inset 1px 0 0 #e2e8f0, -6px 0 6px -6px rgba(15, 23, 42, 0.16);
+}
+
+/* Empty state: the plain message sits with even room above and below it. A NoDataTemplate brings
+   its own spacing, so its row adds none above it: the template gets the room the taller Modern
+   header and filter row take. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-empty-row {
+    padding: 16px;
+    color: #64748b;
+    font-style: normal;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-empty-row:has(> *) { padding: 0 16px 8px; }
+
+/* Drop-down lists the grid renders itself: filter menu and filter row operators, page size,
+   Sort and edit dialogs, side panels and the inline row editor. */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown-host {
+    font-family: inherit;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    line-height: 18px;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 26px 0 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: 18px;
+    box-shadow: none;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown.fx-dropdown-editable { padding: 0 26px 0 0; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown-input { padding: 0 9px; line-height: 18px; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown:is(:focus, .fx-dropdown-editable:focus-within) {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown:is(:disabled, .disabled) {
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #94a3b8;
+    box-shadow: none;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown-text.fx-dropdown-placeholder { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown .fx-dropdown-arrow {
+    width: 24px;
+    border-left: 0;
+    background: transparent;
+    color: var(--fx-grid-modern-icon);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown:is(:disabled, .disabled) .fx-dropdown-arrow {
+    background: transparent;
+    color: #cbd5e1;
+}
+/* The arrow is a chevron in the icon color (the classic one is a black border triangle) */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row, .fx-batch-dropdown) .fx-dropdown-arrow.fx-dropdown-arrow::before {
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    box-sizing: border-box;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translate(-50%, -70%) rotate(45deg);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown-panel {
+    padding: 4px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown-option {
+    min-height: 0;
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    line-height: 18px;
+}
+/* One moving highlight, as in the base list: keyboard (.highlighted), pointer (data-fx-hover)
+   or the browser-owned highlight of an editable list (data-fx-local-highlight). */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row, .fx-batch-dropdown) .fx-dropdown-option.highlighted {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row, .fx-batch-dropdown) .fx-dropdown-panel[data-fx-hover-active] .fx-dropdown-option.highlighted {
+    background: transparent;
+    color: inherit;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row, .fx-batch-dropdown) .fx-dropdown-panel[data-fx-hover-active] .fx-dropdown-option[data-fx-hover] {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(:is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown-host, .fx-batch-dropdown.fx-dropdown-host)[data-fx-local-ready] .fx-dropdown-option.highlighted {
+    background: transparent;
+    color: inherit;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(:is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row) .fx-dropdown-host, .fx-batch-dropdown.fx-dropdown-host)[data-fx-local-ready] .fx-dropdown-option[data-fx-local-highlight] {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row, .fx-batch-dropdown) .fx-dropdown-panel::-webkit-scrollbar { width: 10px; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row, .fx-batch-dropdown) .fx-dropdown-panel::-webkit-scrollbar-track { background: transparent; border-left: 0; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup, .fx-filter-row, .fx-grid-pager, .fx-sort-dialog, .fx-grid-edit-dialog, .fx-grid-side-panel, .fx-edit-row, .fx-batch-dropdown) .fx-dropdown-panel::-webkit-scrollbar-thumb {
+    border: 3px solid #ffffff;
+    border-radius: 6px;
+    background: #cbd5e1;
+}
+
+/* Filter row */
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-row { background: #ffffff; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-cell {
+    padding: 4px 6px;
+    background: #ffffff;
+    border-right: 1px solid #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 400;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap { gap: 4px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown { height: 26px; min-height: 26px; padding-left: 7px; padding-right: 22px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown .fx-dropdown-arrow { width: 20px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-input {
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-input::placeholder { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-input:disabled { background: #f8fafc; border-color: #e2e8f0; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-clear { color: #64748b; font-size: calc(12px * var(--fx-zoom, 1)); }
+
+/* Filter menu */
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-popup {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    color: #334155;
+    box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.25), 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-popup-header { color: #0f172a; border-bottom-color: #eef2f6; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-close, .fx-grid-rename-close, .fx-grid-print-options-close, .fx-grid-side-panel-close) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    font-size: 0;
+    cursor: pointer;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-close, .fx-grid-rename-close, .fx-grid-print-options-close, .fx-grid-side-panel-close):hover { background: #f1f5f9; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-close, .fx-grid-rename-close, .fx-grid-print-options-close, .fx-grid-side-panel-close, .fx-filter-checklist-search-icon, .fx-datepicker-trigger)::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    -webkit-mask: var(--fx-grid-modern-mask) center / contain no-repeat;
+    mask: var(--fx-grid-modern-mask) center / contain no-repeat;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-close, .fx-grid-rename-close, .fx-grid-print-options-close, .fx-grid-side-panel-close) {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-checklist-search-icon {
+    display: inline-flex;
+    color: #94a3b8;
+    font-size: 0;
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-input, .fx-filter-number-input) {
+    box-sizing: border-box;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-input, .fx-filter-number-input)::placeholder { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-input, .fx-filter-number-input):focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-search-btn {
+    width: 28px;
+    height: 28px;
+    border-color: #e2e8f0;
+    border-radius: 6px;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-search-btn:hover { background: #f1f5f9; border-color: #cbd5e1; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-popup-hint { font-size: calc(11px * var(--fx-zoom, 1)); color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-popup :is(input[type="checkbox"], input[type="radio"]) { accent-color: #2563eb; }
+/* The operator list is as wide as its longest name ("Is Not Blank / Empty"), not as the box.
+   !important beats the width the list control writes inline from the box. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-popup .fx-filter-operator-select.fx-dropdown-host .fx-dropdown-panel {
+    width: max-content !important;
+    min-width: 100% !important;
+    max-width: min(320px, 90vw) !important;
+    scrollbar-gutter: stable;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-tristate {
+    flex-basis: 13px;
+    width: 13px;
+    height: 13px;
+    border-color: #94a3b8;
+    border-radius: 3px;
+    font-size: 10px;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-tristate-all, .fx-filter-tristate-some) { border-color: #2563eb; background: #2563eb; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-checkbox-item { color: #334155; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-logical-operator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin: 2px 0 6px;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-logical-operator label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #475569;
+    font-size: calc(12px * var(--fx-zoom, 1)) !important;
+}
+/* Blanks filter: a padded segmented bar (it relies on utility classes a host may not load) */
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-blank-row-bar {
+    display: flex !important;
+    align-items: center;
+    gap: 4px;
+    margin: 10px 12px 2px !important;
+    padding: 4px !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    background: #f8fafc !important;
+    font-size: calc(12px * var(--fx-zoom, 1)) !important;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-blank-row-bar > span { margin-right: 4px; color: #64748b; font-weight: 600; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-blank-row-bar > button {
+    height: 24px !important;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: calc(12px * var(--fx-zoom, 1)) !important;
+    cursor: pointer;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-blank-row-bar > button.btn-primary { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-popup-actions { border-top-color: #eef2f6; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-auto-apply { color: #475569; font-weight: 500; }
+
+/* Buttons of the grid's own menus and dialogs (filter menu, Choose Columns, Rename, Print, Sort and
+   the edit dialog; the last two are ButtonControls, so the app's --fx-btn-* look gives way here).
+   The Sort and edit dialog buttons stay a selector of their own: :is() takes the weight of its
+   strongest entry, and theirs would outrank the Choose Columns rules further down. */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-btn, .fx-choose-columns-buttons button, .fx-choose-columns-footer button, .fx-grid-rename-footer button, .fx-grid-print-options-footer button),
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-sort-toolbar .fx-button, :is(.fx-sort-dialog, .fx-grid-edit-dialog) .fx-dialog-footer .fx-button) {
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 500;
+    cursor: pointer;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-btn, .fx-choose-columns-buttons button, .fx-choose-columns-footer button, .fx-grid-rename-footer button, .fx-grid-print-options-footer button):hover:not(:disabled),
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-sort-toolbar .fx-button, :is(.fx-sort-dialog, .fx-grid-edit-dialog) .fx-dialog-footer .fx-button):hover:not(:disabled) {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-btn, .fx-choose-columns-buttons button, .fx-choose-columns-footer button, .fx-grid-rename-footer button, .fx-grid-print-options-footer button):focus-visible,
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-sort-toolbar .fx-button, :is(.fx-sort-dialog, .fx-grid-edit-dialog) .fx-dialog-footer .fx-button):focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 1px;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-btn.fx-primary, .fx-choose-columns-ok, .fx-grid-rename-ok, .fx-grid-print-options-ok),
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-sort-dialog, .fx-grid-edit-dialog) .fx-dialog-footer .fx-button.fx-primary {
+    border-color: #2563eb !important;
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-btn.fx-primary, .fx-choose-columns-ok, .fx-grid-rename-ok, .fx-grid-print-options-ok):hover:not(:disabled),
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-sort-dialog, .fx-grid-edit-dialog) .fx-dialog-footer .fx-button.fx-primary:hover:not(:disabled) {
+    border-color: #1d4ed8 !important;
+    background: #1d4ed8;
+    color: #ffffff;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-filter-popup-btn, .fx-choose-columns-buttons button):disabled,
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-sort-toolbar .fx-button, :is(.fx-sort-dialog, .fx-grid-edit-dialog) .fx-dialog-footer .fx-button):disabled { opacity: 0.45; cursor: default; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-popup-btn.fx-primary:disabled:hover,
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-sort-dialog, .fx-grid-edit-dialog) .fx-dialog-footer .fx-button.fx-primary:disabled:hover { background: #2563eb; }
+
+/* Header and cell menus */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-header-context-menu, .fx-grid-cell-context-menu) {
+    min-width: 200px;
+    padding: 4px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.06);
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-header-context-item, .fx-grid-cell-context-item) {
+    min-height: 0;
+    border-radius: 6px;
+    color: inherit;
+    line-height: 18px;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-header-context-item { padding: 6px 12px 6px 4px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-cell-context-item { padding: 6px 12px 6px 30px; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-header-context-item, .fx-grid-cell-context-item):is(:hover, :focus-visible):not(:disabled) {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-header-context-item, .fx-grid-cell-context-item):disabled { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-header-context-check,
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-header-context-item:is(:hover, :focus-visible):not(:disabled) .fx-grid-header-context-check { color: #2563eb; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-header-context-arrow,
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-header-context-item:is(:hover, :focus-visible):not(:disabled) .fx-grid-header-context-arrow { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-cell-context-shortcut { color: #94a3b8; font-size: calc(12px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-header-context-heading {
+    padding: 6px 10px 4px;
+    color: #64748b;
+    font-size: calc(11px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-header-context-sep { margin: 4px 6px; background: #eef2f6; }
+
+/* Sort and Choose Columns dialogs (plain dialog shell under Modern, see GridDialogCssClass) */
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-editor { color: #334155; font: inherit; font-size: calc(13px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-hint { color: #64748b; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-levels { border: 1px solid #e2e8f0; border-radius: 8px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-heading {
+    border-bottom-color: #e2e8f0;
+    border-radius: 7px 7px 0 0;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    font-weight: 600;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-level-selected { background: #eff6ff; }
+/* On a narrow screen the Column and Order lists shrink with the dialog instead of
+   holding their 100px and 120px minimums past the levels box */
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-level { grid-template-columns: 76px minmax(0, 1fr) minmax(0, 0.8fr); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-level .fx-sort-level-select:focus-visible { outline: 2px solid #93c5fd; border-radius: 6px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-empty { color: #64748b; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-sort-error { color: #b91c1c; }
+/* Choose Columns: its own rules draw a gray square box; restore the dialog shell */
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-dialog.fx-dialog {
+    border: var(--fx-dialog-border, none);
+    border-color: var(--fx-dialog-border-color);
+    border-radius: var(--fx-border-radius, 8px);
+    background: var(--fx-dialog-bg, #ffffff);
+    color: #334155;
+    box-shadow: var(--fx-dialog-shadow, 0 6px 24px rgba(0, 0, 0, 0.2));
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-dialog .fx-dialog-title { color: inherit; font-weight: 600; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-instructions {
+    padding: 12px 16px 4px;
+    background: transparent;
+    color: #64748b;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-body { gap: 12px; padding: 8px 16px 12px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-list { padding: 4px; border-color: #e2e8f0; border-radius: 8px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-row { gap: 8px; padding: 5px 8px; border-radius: 6px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-row.selected { background: #eff6ff; color: #1d4ed8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-row:hover:not(.selected) { background: #f8fafc; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-row input[type="checkbox"] { accent-color: #2563eb; }
+/* The button column gives way in a narrow dialog (down to 120px), so the list keeps the 185px
+   it has in the default look at a 351px dialog */
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-buttons { width: clamp(120px, calc(100% - 197px), 140px); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-buttons button { height: auto; min-height: 30px; padding: 5px 10px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-footer {
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top-color: #eef2f6;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-choose-columns-footer button { width: auto; min-width: 80px; }
+
+/* Rename and Print dialogs: white rounded shell, buttons at the bottom right */
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-rename-dialog, .fx-grid-print-options-dialog) {
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.28), 0 4px 12px rgba(15, 23, 42, 0.06);
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-rename-header, .fx-grid-print-options-header) {
+    min-height: 0;
+    padding: 10px 10px 10px 16px;
+    border-bottom: 1px solid #eef2f6;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: calc(14px * var(--fx-zoom, 1));
+    font-weight: 600;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-rename-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "prompt"
+        "input"
+        "buttons";
+    gap: 12px;
+    padding: 16px;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-rename-footer { flex-direction: row; justify-content: flex-end; gap: 8px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-rename-footer button { width: auto; min-width: 80px; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-rename-input, .fx-grid-print-options-field select, .fx-grid-print-options-field input[type="number"]) {
+    box-sizing: border-box;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-rename-input, .fx-grid-print-options-field select, .fx-grid-print-options-field input[type="number"]):focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-print-options-field input[type="number"]:disabled { background: #f8fafc; color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-print-options-body { gap: 10px; padding: 16px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-print-options-field span { color: #475569; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-print-options-check input { accent-color: #2563eb; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-print-options-footer {
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top-color: #eef2f6;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-print-options-footer button { width: auto; min-width: 80px; }
+
+/* Inline row editing (the edit row is built in C#, so its base rules never reach it) */
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-row.fx-edit-row { background-color: #f8fafc; }
+.fx-grid.fx-grid-theme-modern ::deep tr.fx-edit-row > td.fx-edit-cell {
+    padding: 6px 8px !important;
+    vertical-align: top;
+    line-height: 30px;
+    white-space: normal;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell :is(.fx-row-editor-text, .fx-row-editor-date) { width: 100%; min-width: 0; }
+/* The check box editor shows no label in the cell (the header names it) */
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-checkbox { margin: 0; vertical-align: middle; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-checkbox .fx-checkbox-label { display: none; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-date { font-family: inherit; font-size: inherit; line-height: normal; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-date .fx-datepicker-input-group {
+    height: 30px;
+    min-height: 30px;
+    overflow: hidden;
+    border-color: #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-date .fx-datepicker-input-group:focus-within {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-date .fx-datepicker-input { padding: 0 9px; color: #334155; outline: none; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-text {
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-row-editor-text:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-cell .fx-edit-input-invalid {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-validation-message {
+    margin-top: 4px;
+    color: #b91c1c;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    line-height: 1.35;
+    white-space: normal;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-edit-actions-row, .fx-edit-validation-summary-row) > td {
+    padding: 8px 12px;
+    border-top: 0;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+/* Save and Cancel stay at the visible left edge however far the grid is scrolled sideways */
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-actions {
+    position: sticky;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-edit-validation-summary {
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    line-height: 1.4;
+    white-space: normal;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-edit-dialog .fx-edit-validation-summary { margin-bottom: 12px; }
+/* Generated text editors in the edit dialog: the same rounded box as the dialog's lists and dates */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-edit-dialog .fx-dialog-field .fx-row-editor-text {
+    box-sizing: border-box;
+    height: 29px;
+    min-height: 29px;
+    padding: 0 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-edit-dialog .fx-dialog-field .fx-row-editor-text::placeholder { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-edit-dialog .fx-dialog-field .fx-row-editor-text:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-edit-dialog .fx-dialog-field .fx-row-editor-text:disabled {
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #94a3b8;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-edit-dialog .fx-dialog-field .fx-row-editor-text.fx-edit-input-invalid {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+/* Command buttons (Edit, Delete, Save, Cancel) are built in C#, so their base rules never reach them */
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    margin: -2px 2px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    font-family: inherit;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    font-weight: 500;
+    line-height: 1;
+    vertical-align: middle;
+    cursor: pointer;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn:hover { background: #f1f5f9; border-color: #cbd5e1; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn.fx-cmd-edit { color: #1d4ed8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn.fx-cmd-edit:hover { background: #eff6ff; border-color: #93c5fd; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn.fx-cmd-delete { color: #b91c1c; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn.fx-cmd-delete:hover { background: #fef2f2; border-color: #fecaca; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn.fx-cmd-save { border-color: #2563eb; background: #2563eb; color: #ffffff; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-cmd-btn.fx-cmd-save:hover { border-color: #1d4ed8; background: #1d4ed8; color: #ffffff; }
+
+/* Calendar button of date editors: a line icon in place of the emoji */
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-trigger {
+    border-left-color: #e2e8f0;
+    background: #ffffff;
+    color: var(--fx-grid-modern-icon);
+    font-size: 0;
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-trigger:hover:not(:disabled) { background: #f1f5f9; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-trigger:disabled { background: #f8fafc; border-left-color: #e2e8f0; }
+
+/* Options rail and the toolbar's glyph buttons: line icons */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-options-rail { border-right-color: #eef2f6; background: #f8fafc; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-option-btn, .fx-expression-filter-btn, .fx-group-advanced-toggle-btn) {
+    border-color: #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-option-btn, .fx-expression-filter-btn, .fx-group-advanced-toggle-btn):hover {
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #0f172a;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-option-btn, .fx-expression-filter-btn, .fx-group-advanced-toggle-btn).active {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-option-back, .fx-grid-option-columns, .fx-grid-option-pivot, .fx-grid-theme-btn, .fx-expression-filter-btn > span, .fx-group-advanced-toggle-btn) { font-size: 0; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-theme-btn { width: 28px; }
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-option-back, .fx-grid-option-columns, .fx-grid-option-pivot, .fx-grid-theme-btn, .fx-expression-filter-btn, .fx-group-advanced-toggle-btn)::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    -webkit-mask: var(--fx-grid-modern-mask) center / contain no-repeat;
+    mask: var(--fx-grid-modern-mask) center / contain no-repeat;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-option-back {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-option-columns {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M9 4v16M15 4v16'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-option-pivot {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M3 9h18M9 3v18'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-theme-btn {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 000 18c1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0021 9.9C21 6.1 17 3 12 3z'/%3E%3Ccircle cx='7.5' cy='11' r='1'/%3E%3Ccircle cx='10.5' cy='7' r='1'/%3E%3Ccircle cx='15.5' cy='7.5' r='1'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-expression-filter-btn {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-expression-filter-btn[aria-expanded="true"] {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-group-advanced-toggle-btn {
+    --fx-grid-modern-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'/%3E%3Ccircle cx='15' cy='6' r='2'/%3E%3Ccircle cx='9' cy='12' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E");
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-expression-filter-editor .fx-expression-filter-input {
+    height: 28px;
+    padding: 0 9px;
+    border-color: #cbd5e1;
+    border-radius: 6px;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-expression-filter-editor .fx-expression-filter-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-expression-filter-apply, .fx-expression-filter-clear) {
+    height: 28px;
+    padding: 0 12px;
+    border-color: #e2e8f0;
+    border-radius: 8px;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-expression-filter-apply, .fx-expression-filter-clear):hover { background: #f1f5f9; border-color: #cbd5e1; }
+
+/* Row drag-and-drop marker in the theme's accent */
+.fx-grid.fx-grid-theme-modern ::deep .fx-row-reorder-target > .fx-cell { box-shadow: inset 0 2px 0 var(--fx-grid-active-cell-border); }
+
+/* Check boxes: the base rules draw a square gray box with a tick, so accent-color does nothing.
+   A grid or check box that asks for the blue system box (-checkbox-theme-blue) keeps it. */
+.fx-grid.fx-grid-theme-modern ::deep input[type="checkbox"]:not(:is(.fx-grid-checkbox-theme-blue, .fx-checkbox-theme-blue) input) {
+    border-color: #94a3b8;
+    border-radius: 3px;
+    background: #ffffff;
+}
+.fx-grid.fx-grid-theme-modern ::deep input[type="checkbox"]:not(:is(.fx-grid-checkbox-theme-blue, .fx-checkbox-theme-blue) input):checked {
+    border-color: #2563eb;
+    background: #2563eb;
+}
+.fx-grid.fx-grid-theme-modern ::deep input[type="checkbox"]:not(:is(.fx-grid-checkbox-theme-blue, .fx-checkbox-theme-blue) input):checked::after {
+    width: 3px;
+    height: 7px;
+    border-color: #ffffff;
+    border-width: 0 1.75px 1.75px 0;
+    transform: translate(-50%, -60%) rotate(45deg);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-checkbox-indeterminate) input[type="checkbox"]:not(:is(.fx-grid-checkbox-theme-blue, .fx-checkbox-theme-blue) input)::after { border-top-color: #2563eb; }
+.fx-grid.fx-grid-theme-modern ::deep input[type="checkbox"]:not(:is(.fx-grid-checkbox-theme-blue, .fx-checkbox-theme-blue) input):focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 1px;
+}
+
+/* Filter row: the operator box is as wide as its operator's name, up to a bit over half the
+   cell, and the value box takes the rest. The Modern text is larger than the default 10px, so
+   a fixed 3:4 split cut names the default look shows whole; these caps show at least as much of
+   every operator name as the default look at any cell width. In narrow cells the operator's
+   padding and chevron area shrink, and in the narrowest (where the default look shows none of
+   the name) only its chevron is left, so the value box keeps room. The operator's name is also
+   its title and part of its aria-label (GridControl.razor); the title sits on a wrapper with
+   display: contents, so the box is still the flex item. */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap {
+    display: flex;
+    container-type: inline-size;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-operator-tip { display: contents; }
+/* width: auto beats the list control's inline width: 100%, so the box sizes to its text */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap .fx-dropdown-host.fx-grid-filter-operator {
+    flex: 0 1 auto;
+    width: auto !important;
+    min-width: 0;
+    max-width: calc(58% - 10px);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-operator { padding-left: 6px; padding-right: 16px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-operator .fx-dropdown-arrow { width: 16px; }
+/* The value box's key host becomes the flex item (the input fills it), so the box's padding
+   does not change its share */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap > :is(.fx-dropdown-host.fx-grid-filter-boolean, .fx-grid-filter-input-host) { display: block; flex: 1 1 0; min-width: 0; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap > .fx-grid-filter-clear { flex: 0 0 auto; }
+@container (max-width: 160px) {
+    .fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap .fx-dropdown-host.fx-grid-filter-operator { max-width: calc(58% - 16px); }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-operator { padding-left: 4px; padding-right: 12px; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-operator .fx-dropdown-arrow { width: 12px; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap .fx-grid-filter-input { padding: 0 5px; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-boolean { padding-left: 6px; padding-right: 18px; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-boolean .fx-dropdown-arrow { width: 18px; }
+}
+@container (max-width: 62px) {
+    .fx-grid.fx-grid-theme-modern ::deep .fx-grid-filter-typed-wrap .fx-dropdown-host.fx-grid-filter-operator { flex: 0 0 24px; max-width: none; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-operator { padding: 0; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-operator .fx-dropdown-text { visibility: hidden; }
+    .fx-grid.fx-grid-theme-modern ::deep .fx-filter-row .fx-dropdown.fx-grid-filter-operator .fx-dropdown-arrow { width: 100%; }
+}
+
+/* Date pickers inside the grid (filter templates, edit dialog, row editors): the grid font, a
+   rounded box and a calendar in the same look as the grid's lists. Row-editor and dialog rules
+   above and in the base keep their own heights; the cell editor (-batch-) still fills its cell. */
+/* :where keeps this low, so the row editor's font-size: inherit still wins */
+.fx-grid.fx-grid-theme-modern ::deep :where(.fx-datepicker-host:not(.fx-batch-datepicker)) {
+    font-family: inherit;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-host:not(.fx-batch-datepicker) .fx-datepicker-input-group {
+    min-height: 28px;
+    overflow: hidden;
+    border-color: #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-filter-cell .fx-datepicker-host:not(.fx-batch-datepicker) .fx-datepicker-input-group { height: 26px; min-height: 26px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-host:not(.fx-batch-datepicker) .fx-datepicker-input-group:focus-within {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-host:not(.fx-batch-datepicker) .fx-datepicker-input { padding: 0 8px; color: #334155; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-batch-datepicker .fx-datepicker-input { padding: 0 8px 0 12px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-input::placeholder { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-input:disabled { background: #f8fafc; color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-trigger { width: 26px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-batch-datepicker .fx-datepicker-trigger { width: 24px; min-width: 24px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-trigger:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.06);
+    color: #334155;
+    font-family: inherit;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown::after {
+    background:
+        linear-gradient(135deg, transparent 0 50%, #cbd5e1 50% 58%, transparent 58%) 6px 6px / 7px 7px no-repeat,
+        linear-gradient(135deg, transparent 0 50%, #e2e8f0 50% 58%, transparent 58%) 2px 2px / 11px 11px no-repeat;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-calendar-main { padding: 6px 6px 8px; }
+/* Previous / next: chevrons in place of the boxed arrows (the glyph stays for screen readers) */
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown :is(.fx-nav-btn, .fx-expand-btn) {
+    top: 6px;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fx-grid-modern-icon);
+    font-size: 0;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown :is(.fx-nav-btn, .fx-expand-btn):hover { background: #f1f5f9; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown :is(.fx-nav-btn, .fx-expand-btn):active { padding: 0; background: #e2e8f0; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-nav-btn::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.75px 1.75px 0;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-nav-prev::before { transform: translateX(1px) rotate(135deg); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-nav-next::before { transform: translateX(-1px) rotate(-45deg); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-expand-btn { font-size: calc(10px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-month-title {
+    height: 24px;
+    margin-bottom: 4px;
+    background: transparent;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 600;
+    line-height: 24px;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-weekdays { margin-bottom: 2px; border-bottom: 0; color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-weekday { font-family: inherit; font-size: calc(11px * var(--fx-zoom, 1)); line-height: 16px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell {
+    border-radius: 6px;
+    color: #334155;
+    font-family: inherit;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell.out-month { color: #cbd5e1; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell:hover:not(.disabled) { border-color: transparent; background: #f1f5f9; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell.today:not(.selected) { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell.selected { background: #2563eb; color: #ffffff; font-weight: 600; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell.selected::before { content: none; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell.keyboard-focused:not(.disabled) { border-color: #3b82f6; box-shadow: none; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-day-cell.disabled { color: #cbd5e1; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-today-link {
+    margin-top: 6px;
+    padding: 0 4px;
+    color: #2563eb;
+    font-family: inherit;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    font-weight: 500;
+    line-height: 20px;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-time-picker { border-top: 1px solid #eef2f6; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-time-label { color: #475569; font-size: calc(11px * var(--fx-zoom, 1)); font-weight: 600; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-time-select { height: 24px; border-color: #cbd5e1; border-radius: 6px; font-size: calc(12px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-calendar-sidebar { border-left-color: #eef2f6; background: #f8fafc; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-section-title { border-bottom-color: #e2e8f0; color: #64748b; font-size: calc(10px * var(--fx-zoom, 1)); font-weight: 600; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown :is(.fx-shortcut-btn, .fx-month-btn, .fx-year-btn, .fx-decade-nav) {
+    border-color: #e2e8f0;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: calc(11px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown :is(.fx-shortcut-btn, .fx-month-btn, .fx-year-btn, .fx-decade-nav):hover,
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown :is(.fx-month-btn, .fx-year-btn).active { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-datepicker-dropdown .fx-shortcut-btn.fx-clear-btn { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+
+/* Side panels of the options rail (Column Options, Pivot Mode, Theme); on a narrow grid the
+   panel stops at the grid's right edge instead of being cut by it */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-side-panel {
+    box-sizing: border-box;
+    max-width: calc(100% - 36px);
+    border-right-color: #e2e8f0;
+    color: #334155;
+    box-shadow: 4px 0 16px -6px rgba(15, 23, 42, 0.14);
+    font-size: calc(13px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-side-panel-header {
+    min-height: 44px;
+    padding: 8px 8px 8px 16px;
+    border-bottom-color: #eef2f6;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 600;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-side-panel-body { gap: 10px; padding: 12px 16px; }
+/* flex-shrink 0: in the Pivot panel's long scrolling body the box would otherwise be squeezed */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-side-panel .fx-grid-side-search {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    color: #334155;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-side-panel .fx-grid-side-search::placeholder { color: #94a3b8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-side-panel .fx-grid-side-search:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.fx-grid.fx-grid-theme-modern ::deep :is(.fx-grid-column-option-list, .fx-grid-pivot-field-list) { gap: 2px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-check-row {
+    gap: 8px;
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: #334155;
+    font-size: calc(13px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-check-row:hover { background: #f8fafc; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-check-row:has(input:disabled) { color: #64748b; cursor: default; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-panel-action {
+    min-height: 30px;
+    padding: 0 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 500;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-panel-action:hover { border-color: #cbd5e1; background: #f1f5f9; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-panel-action:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-panel-link { color: #2563eb; font-size: calc(12px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-panel-label { color: #64748b; font-size: calc(11px * var(--fx-zoom, 1)); font-weight: 600; letter-spacing: 0.04em; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-panel-empty { color: #94a3b8; font-size: calc(12px * var(--fx-zoom, 1)); font-style: normal; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-toggle {
+    padding: 2px 0 10px;
+    border-bottom-color: #eef2f6;
+    color: #0f172a;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 600;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-field-row {
+    box-sizing: border-box;
+    gap: 8px;
+    min-height: 34px;
+    padding: 4px 6px 4px 10px;
+    border-color: #e2e8f0;
+    border-radius: 8px;
+    font-size: calc(13px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-field-row:hover { border-color: #cbd5e1; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-field-actions { gap: 4px; }
+/* R, C and Σ: rounded toggles; the one already used (disabled) reads as on */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-field-actions button {
+    width: 24px;
+    height: 24px;
+    border-color: #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #475569;
+    font-size: calc(11px * var(--fx-zoom, 1));
+    font-weight: 600;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-field-actions button:hover:not(:disabled) { border-color: #cbd5e1; background: #f1f5f9; color: #0f172a; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-field-actions button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-field-actions button:disabled { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; opacity: 1; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-zones { gap: 8px; padding-top: 10px; border-top-color: #eef2f6; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-zone { gap: 6px; padding: 8px; border-color: #cbd5e1; border-radius: 8px; background: #ffffff; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-zone-title { color: #64748b; font-size: calc(11px * var(--fx-zoom, 1)); font-weight: 600; letter-spacing: 0.04em; }
+/* border-box: the padding and border stay inside the base max-width: 100%, so the chip ends at the
+   zone's edge; the Format box gives way first */
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-chip {
+    box-sizing: border-box;
+    gap: 6px;
+    padding: 3px 4px 3px 10px;
+    border: 1px solid #c7d2fe;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: calc(12px * var(--fx-zoom, 1));
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-chip.fx-grid-pivot-value-chip { border-color: #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1d4ed8; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-chip > button {
+    width: 18px;
+    height: 18px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+}
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-chip > button:hover { background: #fee2e2; color: #b91c1c; opacity: 1; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-pivot-format-input { flex: 0 1 auto; min-width: 0; height: 24px; border-color: #cbd5e1; border-radius: 6px; font-size: calc(12px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-theme-current { color: #475569; font-size: calc(12px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-theme-section-title { color: #64748b; font-size: calc(11px * var(--fx-zoom, 1)); font-weight: 600; letter-spacing: 0.04em; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-theme-tile { border-color: #e2e8f0; border-radius: 8px; color: #334155; font-size: calc(12px * var(--fx-zoom, 1)); }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-theme-tile:hover { border-color: #cbd5e1; background: #f8fafc; }
+.fx-grid.fx-grid-theme-modern ::deep .fx-grid-theme-tile.selected { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
+
+/* Stacked cards: each caption starts at the left whatever its column's alignment, and the
+   check box and detail toggle share one row at the top of the card instead of a line each. */
+.fx-grid.fx-grid-theme-modern.fx-grid-layout-stacked ::deep .fx-grid-table tr.fx-row > td.fx-cell[data-label]::before { text-align: left; }
+.fx-grid.fx-grid-theme-modern.fx-grid-layout-stacked ::deep .fx-grid-table tr.fx-row > td.fx-cell:is(.fx-checkbox-cell, .fx-detail-expand-cell) {
+    position: static !important;
+    grid-row: 1;
+    grid-column: 1 / -1;
+    justify-self: start;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 28px !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 32px;
+    padding: 0 !important;
+    border: 0;
+}
+.fx-grid.fx-grid-theme-modern.fx-grid-layout-stacked ::deep .fx-grid-table tr.fx-row > td.fx-cell.fx-checkbox-cell { margin-left: 8px; }
+.fx-grid.fx-grid-theme-modern.fx-grid-layout-stacked ::deep .fx-grid-table tr.fx-row > td.fx-cell.fx-detail-expand-cell { margin-left: 8px; }
+.fx-grid.fx-grid-theme-modern.fx-grid-layout-stacked ::deep .fx-grid-table tr.fx-row > td.fx-cell.fx-checkbox-cell + td.fx-cell.fx-detail-expand-cell { margin-left: 40px; }
+@media (max-width: 720px) {
+    .fx-grid.fx-grid-theme-modern.fx-grid-adaptive-auto ::deep .fx-grid-table tr.fx-row > td.fx-cell[data-label]::before { text-align: left; }
+    .fx-grid.fx-grid-theme-modern.fx-grid-adaptive-auto ::deep .fx-grid-table tr.fx-row > td.fx-cell:is(.fx-checkbox-cell, .fx-detail-expand-cell) {
+        position: static !important;
+        grid-row: 1;
+        grid-column: 1 / -1;
+        justify-self: start;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 28px !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        height: 32px;
+        padding: 0 !important;
+        border: 0;
+    }
+    .fx-grid.fx-grid-theme-modern.fx-grid-adaptive-auto ::deep .fx-grid-table tr.fx-row > td.fx-cell.fx-checkbox-cell { margin-left: 8px; }
+    .fx-grid.fx-grid-theme-modern.fx-grid-adaptive-auto ::deep .fx-grid-table tr.fx-row > td.fx-cell.fx-detail-expand-cell { margin-left: 8px; }
+    .fx-grid.fx-grid-theme-modern.fx-grid-adaptive-auto ::deep .fx-grid-table tr.fx-row > td.fx-cell.fx-checkbox-cell + td.fx-cell.fx-detail-expand-cell { margin-left: 40px; }
+}

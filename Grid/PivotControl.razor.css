@@ -459,3 +459,143 @@
     outline: 1px dotted currentColor;
     outline-offset: 1px;
 }
+
+/* ── Modern theme (Theme="GridTheme.Modern") ─────────────────────────
+   Opt-in, same look as the GridControl Modern theme: page font, flat light
+   headers, hairline borders, soft chips and totals. Every rule needs
+   .fx-pivot-theme-modern, so the default look is unchanged. */
+.fx-pivot.fx-pivot-theme-modern {
+    font-family: inherit;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    border-color: #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+}
+
+/* Field builder */
+.fx-pivot-theme-modern .fx-pivot-builder { width: 280px; min-width: 280px; background: #f8fafc; border-right-color: #e2e8f0; }
+.fx-pivot-theme-modern .fx-pivot-builder-header {
+    padding: 11px 14px;
+    background: #f8fafc;
+    border-bottom-color: #e2e8f0;
+    color: #0f172a;
+    font-size: calc(13px * var(--fx-zoom, 1));
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+.fx-pivot-theme-modern .fx-pivot-field-list { gap: 6px; border-bottom-color: #eef2f6; }
+.fx-pivot-theme-modern .fx-pivot-field-empty { color: #94a3b8; font-size: calc(12px * var(--fx-zoom, 1)); font-style: normal; }
+.fx-pivot-theme-modern .fx-pivot-zones { gap: 6px; }
+.fx-pivot-theme-modern .fx-pivot-zones-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.fx-pivot-theme-modern .fx-pivot-zone { min-width: 0; padding: 6px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #ffffff; }
+.fx-pivot-theme-modern .fx-pivot-zone-hover { border-color: #3b82f6; background: #eff6ff; }
+.fx-pivot-theme-modern .fx-pivot-zone-label { color: #64748b; font-size: calc(11px * var(--fx-zoom, 1)); font-weight: 600; letter-spacing: 0.04em; }
+.fx-pivot-theme-modern .fx-pivot-zone-glyph { display: none; }
+.fx-pivot-theme-modern .fx-pivot-zone-hint { color: #94a3b8; font-size: calc(11.5px * var(--fx-zoom, 1)); font-style: normal; }
+/* Chips shrink to their zone and cut a long label, so a drop never widens the builder. */
+.fx-pivot-theme-modern .fx-pivot-field-chip {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    gap: 3px;
+    padding: 3px 4px 3px 9px;
+    border-radius: 9999px;
+    font-size: calc(12px * var(--fx-zoom, 1));
+    line-height: 18px;
+}
+.fx-pivot-theme-modern .fx-pivot-chip-available { padding-left: 6px; background: #ffffff; border-color: #e2e8f0; color: #334155; }
+.fx-pivot-theme-modern .fx-pivot-chip-available:hover { background: #f1f5f9; border-color: #cbd5e1; }
+.fx-pivot-theme-modern .fx-pivot-field-chip > span:not(.fx-pivot-chip-icon) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-pivot-theme-modern .fx-pivot-field-chip ::deep button:not(.fx-pivot-chip-remove) { flex: 0 0 auto; color: inherit; opacity: 0.7; }
+.fx-pivot-theme-modern .fx-pivot-field-chip ::deep button:not(.fx-pivot-chip-remove):hover { opacity: 1; }
+.fx-pivot-theme-modern :is(.fx-pivot-chip-row, .fx-pivot-chip-col, .fx-pivot-chip-filter) { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+.fx-pivot-theme-modern .fx-pivot-chip-value { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+/* Line icons for the text glyphs: a drag grip on available fields, an x to remove */
+.fx-pivot-theme-modern .fx-pivot-chip-icon {
+    flex: 0 0 12px;
+    width: 12px;
+    height: 12px;
+    background: #94a3b8;
+    font-size: 0;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='9' cy='6' r='1.7'/%3E%3Ccircle cx='15' cy='6' r='1.7'/%3E%3Ccircle cx='9' cy='12' r='1.7'/%3E%3Ccircle cx='15' cy='12' r='1.7'/%3E%3Ccircle cx='9' cy='18' r='1.7'/%3E%3Ccircle cx='15' cy='18' r='1.7'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='9' cy='6' r='1.7'/%3E%3Ccircle cx='15' cy='6' r='1.7'/%3E%3Ccircle cx='9' cy='12' r='1.7'/%3E%3Ccircle cx='15' cy='12' r='1.7'/%3E%3Ccircle cx='9' cy='18' r='1.7'/%3E%3Ccircle cx='15' cy='18' r='1.7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fx-pivot-theme-modern .fx-pivot-chip-remove {
+    display: inline-flex;
+    flex: 0 0 16px;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border-radius: 9999px;
+    font-size: 0;
+    opacity: 0.6;
+}
+.fx-pivot-theme-modern .fx-pivot-chip-remove::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fx-pivot-theme-modern .fx-pivot-chip-remove:hover { background: #fee2e2; color: #b91c1c; opacity: 1; }
+.fx-pivot-theme-modern :is(.fx-pivot-agg-select, .fx-pivot-format-input) { padding: 2px 6px; border-color: #e2e8f0; border-radius: 6px; font-size: calc(12px * var(--fx-zoom, 1)); }
+.fx-pivot-theme-modern .fx-pivot-filter-bar { background: #ffffff; border-bottom-color: #eef2f6; }
+.fx-pivot-theme-modern .fx-pivot-filter-item { font-size: calc(13px * var(--fx-zoom, 1)); }
+.fx-pivot-theme-modern .fx-pivot-filter-item label { color: #0f172a; }
+.fx-pivot-theme-modern .fx-pivot-filter-item select { border-color: #e2e8f0; border-radius: 6px; font-size: calc(13px * var(--fx-zoom, 1)); }
+.fx-pivot-theme-modern .fx-pivot-empty { color: #64748b; }
+.fx-pivot-theme-modern .fx-pivot-empty-icon {
+    width: 40px;
+    height: 40px;
+    background: #cbd5e1;
+    font-size: 0;
+    opacity: 1;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 9.5h17M9.5 4.5v15'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 9.5h17M9.5 4.5v15'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* On a phone the builder sits above the table instead of beside it. */
+@media (max-width: 640px) {
+    .fx-pivot-theme-modern.fx-pivot-interactive { flex-direction: column; }
+    .fx-pivot-theme-modern .fx-pivot-builder { width: auto; min-width: 0; max-height: none; border-right: 0; border-bottom: 1px solid #e2e8f0; }
+}
+
+/* Table. The header block sticks as one piece, so the rows of a two-row header
+   do not slide over each other when the table scrolls; the line under each
+   header cell is drawn by the cell, because a collapsed border stays behind. */
+.fx-pivot-theme-modern .fx-pivot-table thead { position: sticky; top: 0; z-index: 2; }
+.fx-pivot-theme-modern .fx-pivot-table thead th {
+    position: static;
+    padding: 9px 12px;
+    border-color: #e2e8f0;
+    border-bottom-color: transparent;
+    box-shadow: inset 0 -1px #e2e8f0;
+    font-size: calc(12.5px * var(--fx-zoom, 1));
+    text-transform: none;
+    letter-spacing: 0;
+}
+.fx-pivot-theme-modern :is(.fx-pivot-hdr-row, .fx-pivot-hdr-colgroup, .fx-pivot-hdr-colgroup2, .fx-pivot-hdr-value) { background: #f8fafc; color: #0f172a; }
+.fx-pivot-theme-modern .fx-pivot-hdr-colgroup { border-bottom: 1px solid #e2e8f0; }
+.fx-pivot-theme-modern .fx-pivot-hdr-value:hover { background: #f1f5f9; }
+.fx-pivot-theme-modern .fx-pivot-hdr-total { background: #eff6ff; color: #1d4ed8; }
+.fx-pivot-theme-modern .fx-pivot-sort { color: #2563eb; font-size: calc(10px * var(--fx-zoom, 1)); }
+.fx-pivot-theme-modern .fx-pivot-table tbody td { padding: 7px 12px; line-height: 20px; border-color: #eef2f6; }
+.fx-pivot-theme-modern .fx-pivot-data-row:hover { background: #f1f5f9; }
+/* Separators are written against tbody td above so they are not overridden by it. */
+.fx-pivot-theme-modern .fx-pivot-table tbody td.fx-pivot-cell-rowgroup { background: #f8fafc; color: #0f172a; border-right: 1px solid #e2e8f0; }
+.fx-pivot-theme-modern :is(.fx-pivot-cell-rowfield, .fx-pivot-cell-value) { color: #334155; }
+.fx-pivot-theme-modern .fx-pivot-table tbody td.fx-pivot-cell-total { background: #f8fafc; color: #1d4ed8; border-left: 1px solid #e2e8f0; }
+/* The hover band carries on through the Total columns (a shade darker than their own fill) */
+.fx-pivot-theme-modern .fx-pivot-table tbody tr.fx-pivot-data-row:hover > td.fx-pivot-cell-total { background: #e8eef6; }
+.fx-pivot-theme-modern .fx-pivot-subtotal-row { background: #f8fafc; border-top-color: #e2e8f0; }
+.fx-pivot-theme-modern :is(.fx-pivot-cell-subtotal-label, .fx-pivot-cell-subtotal) { color: #0f172a; font-style: normal; }
+.fx-pivot-theme-modern .fx-pivot-table tbody td.fx-pivot-cell-subtotal-grand { background: #eff6ff; color: #1d4ed8; border-left: 1px solid #e2e8f0; }
+.fx-pivot-theme-modern .fx-pivot-grand-total-row { background: #f1f5f9; }
+.fx-pivot-theme-modern .fx-pivot-table tbody .fx-pivot-grand-total-row td { border-color: #e2e8f0; border-top: 1px solid #cbd5e1; }
+.fx-pivot-theme-modern :is(.fx-pivot-cell-grand-label, .fx-pivot-cell-grand-value) { color: #0f172a; font-size: inherit; }
+.fx-pivot-theme-modern .fx-pivot-table tbody td.fx-pivot-cell-grand-total { background: #dbeafe; color: #1e3a8a; border-left: 1px solid #bfdbfe; }

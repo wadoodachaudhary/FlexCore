@@ -148,7 +148,7 @@
                 {
                     @if (ShowGroupExpandCollapse)
                     {
-                        <button class="fx-group-expand-collapse-btn" @onclick="ToggleExpandCollapseAll" @onclick:stopPropagation="true"
+                        <button class="fx-group-expand-collapse-btn @(_allGroupsCollapsed ? "fx-group-toggle-collapsed" : "fx-group-toggle-expanded")" @onclick="ToggleExpandCollapseAll" @onclick:stopPropagation="true"
                                 title="@(_allGroupsCollapsed ? "Expand All Groups" : "Collapse All Groups")">
                             @(_allGroupsCollapsed ? "⊞" : "⊟")
                         </button>
@@ -272,7 +272,7 @@
                 @if (ShowGridBackButton)
                 {
                     <button type="button"
-                            class="fx-grid-option-btn"
+                            class="fx-grid-option-btn fx-grid-option-back"
                             title="Back to grid"
                             aria-label="Back to grid"
                             @onclick="ReturnToGridView">
@@ -282,7 +282,7 @@
                 @if (ShowColumnOptionsButton)
                 {
                     <button type="button"
-                            class="fx-grid-option-btn @(_activeOptionsPanel == GridOptionsPanel.Columns ? "active" : "")"
+                            class="fx-grid-option-btn fx-grid-option-columns @(_activeOptionsPanel == GridOptionsPanel.Columns ? "active" : "")"
                             title="Column options"
                             aria-label="Column options"
                             @onclick="() => ToggleOptionsPanel(GridOptionsPanel.Columns)">
@@ -292,7 +292,7 @@
                 @if (AllowPivoting && ShowPivotPanelButton)
                 {
                     <button type="button"
-                            class="fx-grid-option-btn @(_activeOptionsPanel == GridOptionsPanel.Pivot || _pivotMode ? "active" : "")"
+                            class="fx-grid-option-btn fx-grid-option-pivot @(_activeOptionsPanel == GridOptionsPanel.Pivot || _pivotMode ? "active" : "")"
                             title="Pivot mode"
                             aria-label="Pivot mode"
                             @onclick="() => ToggleOptionsPanel(GridOptionsPanel.Pivot)">
@@ -527,6 +527,7 @@
                           ShowGrandTotals="true"
                           ShowSubTotals="true"
                           AllowSorting="@AllowSorting"
+                          Theme="@_activeGridTheme"
                           CssClass="fx-grid-embedded-pivot" />
         </div>
     }
@@ -936,14 +937,30 @@
                                             <div class="fx-grid-filter-input-wrap fx-grid-filter-typed-wrap @(!ShowFilterRowOperators ? "fx-grid-filter-value-only" : null)">
                                                 @if (ShowFilterRowOperators)
                                                 {
-                                                    <DropDownListControl TValue="TextFilterOperator" TItem="TextFilterOperatorChoice"
-                                                                         DataSource="@GetFilterRowOperatorChoices(fCol)"
-                                                                         TextFieldName="Text" ValueFieldName="Value"
-                                                                         Value="@filterRowOperator"
-                                                                         ValueChanged="@(filterOperator => OnFilterRowOperatorChanged(fCol, filterOperator))"
-                                                                         AriaLabel="@($"Filter operator for {HeaderColumnDisplay(fCol)}")"
-                                                                         PanelFitContentWidth="true" Width="100%"
-                                                                         CssClass="fx-grid-filter-operator" />
+                                                    @* Under the Modern theme a narrow operator box shows only part of its name or
+                                                       just its chevron, so the name is also its title and part of its aria-label.
+                                                       The list control takes no title, so the title sits on a display: contents
+                                                       wrapper. Other themes render the list as before. *@
+                                                    var filterRowOperatorIsModern = _activeGridTheme == GridTheme.Modern;
+                                                    var filterRowOperatorName = filterRowOperatorIsModern ? GetTextFilterOperatorLabel(filterRowOperator) : null;
+                                                    var filterRowOperatorAria = $"Filter operator for {HeaderColumnDisplay(fCol)}";
+                                                    RenderFragment filterRowOperatorList =
+                                                        @<DropDownListControl TValue="TextFilterOperator" TItem="TextFilterOperatorChoice"
+                                                                              DataSource="@GetFilterRowOperatorChoices(fCol)"
+                                                                              TextFieldName="Text" ValueFieldName="Value"
+                                                                              Value="@filterRowOperator"
+                                                                              ValueChanged="@(filterOperator => OnFilterRowOperatorChanged(fCol, filterOperator))"
+                                                                              AriaLabel="@(filterRowOperatorName is null ? filterRowOperatorAria : $"{filterRowOperatorAria}: {filterRowOperatorName}")"
+                                                                              PanelFitContentWidth="true" Width="100%"
+                                                                              CssClass="fx-grid-filter-operator" />;
+                                                    @if (filterRowOperatorIsModern)
+                                                    {
+                                                        <span class="fx-grid-filter-operator-tip" title="@filterRowOperatorName">@filterRowOperatorList</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        @filterRowOperatorList
+                                                    }
                                                 }
                                                 @if (ShowFilterRowOperators && fCol.Type is (ColumnType.Boolean or ColumnType.CheckBox))
                                                 {
@@ -1645,7 +1662,7 @@
                     }
 
                     <div class="fx-filter-checklist-search">
-                        <span aria-hidden="true">⌕</span>
+                        <span class="fx-filter-checklist-search-icon" aria-hidden="true">⌕</span>
                         <TextBoxControl @key="(_filterPopupDraftGeneration, SearchAsYouType)"
                                         InputType="search"
                                         CssClass="fx-filter-popup-input"
@@ -2082,17 +2099,17 @@
     @if (_showSortDialog)
     {
         <DialogControl Header="Sort" Visible="true" Width="650px"
-                       CssClass="fx-dialog-classic fx-sort-dialog" Resizable="false"
+                       CssClass="@GridDialogCssClass("fx-sort-dialog")" Resizable="false"
                        ShowCloseIcon="@(!_sortDialogApplying)" CloseOnEscape="@(!_sortDialogApplying)"
                        OnClose="CloseSortDialog">
             <ChildContent>
                 <div class="fx-sort-editor" role="group" aria-label="Sort levels">
                     <div class="fx-sort-toolbar">
-                        <ButtonControl CssClass="fx-button-classic" OnClick="AddSortDialogLevel" Disabled="@(!CanAddSortDialogLevel)">Add Level</ButtonControl>
-                        <ButtonControl CssClass="fx-button-classic" OnClick="DeleteSortDialogLevel" Disabled="@(_sortDialogApplying || SelectedSortDialogIndex < 0)">Delete Level</ButtonControl>
-                        <ButtonControl CssClass="fx-button-classic" OnClick="() => MoveSortDialogLevel(-1)" Disabled="@(_sortDialogApplying || SelectedSortDialogIndex <= 0)">Move Up</ButtonControl>
-                        <ButtonControl CssClass="fx-button-classic" OnClick="() => MoveSortDialogLevel(1)" Disabled="@(_sortDialogApplying || SelectedSortDialogIndex < 0 || SelectedSortDialogIndex >= _sortDialogLevels.Count - 1)">Move Down</ButtonControl>
-                        <ButtonControl CssClass="fx-button-classic" OnClick="ClearSortDialogLevels" Disabled="@(_sortDialogApplying || _sortDialogLevels.Count == 0)">Clear All</ButtonControl>
+                        <ButtonControl CssClass="@GridDialogButtonCssClass()" OnClick="AddSortDialogLevel" Disabled="@(!CanAddSortDialogLevel)">Add Level</ButtonControl>
+                        <ButtonControl CssClass="@GridDialogButtonCssClass()" OnClick="DeleteSortDialogLevel" Disabled="@(_sortDialogApplying || SelectedSortDialogIndex < 0)">Delete Level</ButtonControl>
+                        <ButtonControl CssClass="@GridDialogButtonCssClass()" OnClick="() => MoveSortDialogLevel(-1)" Disabled="@(_sortDialogApplying || SelectedSortDialogIndex <= 0)">Move Up</ButtonControl>
+                        <ButtonControl CssClass="@GridDialogButtonCssClass()" OnClick="() => MoveSortDialogLevel(1)" Disabled="@(_sortDialogApplying || SelectedSortDialogIndex < 0 || SelectedSortDialogIndex >= _sortDialogLevels.Count - 1)">Move Down</ButtonControl>
+                        <ButtonControl CssClass="@GridDialogButtonCssClass()" OnClick="ClearSortDialogLevels" Disabled="@(_sortDialogApplying || _sortDialogLevels.Count == 0)">Clear All</ButtonControl>
                     </div>
                     <p class="fx-sort-hint">Sort on cell values. Levels are applied from top to bottom.</p>
                     <div class="fx-sort-levels">
@@ -2135,8 +2152,8 @@
                 </div>
             </ChildContent>
             <FooterContent>
-                <ButtonControl CssClass="fx-button-classic" Disabled="@_sortDialogApplying" OnClick="ApplySortDialogAsync">Apply</ButtonControl>
-                <ButtonControl CssClass="fx-button-classic" Disabled="@_sortDialogApplying" OnClick="CloseSortDialog">Cancel</ButtonControl>
+                <ButtonControl CssClass="@GridDialogButtonCssClass(primary: true)" Disabled="@_sortDialogApplying" OnClick="ApplySortDialogAsync">Apply</ButtonControl>
+                <ButtonControl CssClass="@GridDialogButtonCssClass()" Disabled="@_sortDialogApplying" OnClick="CloseSortDialog">Cancel</ButtonControl>
             </FooterContent>
         </DialogControl>
     }
@@ -2268,7 +2285,7 @@
              @oncontextmenu:preventDefault="true"
              @oncontextmenu:stopPropagation="true">
         <DialogControl Visible="true" Header="Choose Columns" Width="460px"
-                       CssClass="fx-dialog-classic fx-choose-columns-dialog"
+                       CssClass="@GridDialogCssClass("fx-choose-columns-dialog")"
                        Draggable="true" Resizable="false" AutoFocus="false"
                        ShowSystemMenu="false" CloseOnOverlayClick="true"
                        OnClose="ChooseColumnsCancel">

@@ -3,7 +3,7 @@
 @using System.Globalization
 @using System.Reflection
 
-<div class="fx-pivot @(Interactive ? "fx-pivot-interactive" : "") @CssClass" style="@ResolvedStyle">
+<div class="fx-pivot @(Interactive ? "fx-pivot-interactive" : "") @(Theme == GridTheme.Modern ? "fx-pivot-theme-modern" : "") @CssClass" style="@ResolvedStyle">
 
     @* ── Interactive Field Builder ───────────────────────────────── *@
     @if (Interactive)
@@ -36,7 +36,7 @@
                      @ondragover:preventDefault="true"
                      @ondragleave="OnDragLeaveZone"
                      @ondrop="() => OnDropZone(PivotArea.Filter)">
-                    <div class="fx-pivot-zone-label">⊞ FILTERS</div>
+                    <div class="fx-pivot-zone-label"><span class="fx-pivot-zone-glyph">⊞</span> FILTERS</div>
                     <div class="fx-pivot-zone-chips">
                         @foreach (var field in _filterFieldsActive)
                         {
@@ -62,7 +62,7 @@
                          @ondragover:preventDefault="true"
                          @ondragleave="OnDragLeaveZone"
                          @ondrop="() => OnDropZone(PivotArea.Row)">
-                        <div class="fx-pivot-zone-label">≡ ROWS</div>
+                        <div class="fx-pivot-zone-label"><span class="fx-pivot-zone-glyph">≡</span> ROWS</div>
                         <div class="fx-pivot-zone-chips">
                             @foreach (var field in _rowFieldsActive)
                             {
@@ -91,7 +91,7 @@
                          @ondragover:preventDefault="true"
                          @ondragleave="OnDragLeaveZone"
                          @ondrop="() => OnDropZone(PivotArea.Column)">
-                        <div class="fx-pivot-zone-label">⊞ COLUMNS</div>
+                        <div class="fx-pivot-zone-label"><span class="fx-pivot-zone-glyph">⊞</span> COLUMNS</div>
                         <div class="fx-pivot-zone-chips">
                             @foreach (var field in _columnFieldsActive)
                             {
@@ -121,7 +121,7 @@
                      @ondragover:preventDefault="true"
                      @ondragleave="OnDragLeaveZone"
                      @ondrop="() => OnDropZone(PivotArea.Value)">
-                    <div class="fx-pivot-zone-label">Σ VALUES</div>
+                    <div class="fx-pivot-zone-label"><span class="fx-pivot-zone-glyph">Σ</span> VALUES</div>
                     <div class="fx-pivot-zone-chips">
                         @foreach (var vc in _valueFieldsActive)
                         {

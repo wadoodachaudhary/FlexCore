@@ -729,8 +729,9 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
     /// <summary>Show the local dark/light theme toggle on the grid option rail.</summary>
     [Parameter] public bool ShowGridThemeToggle { get; set; }
     /// <summary>
-    /// Initial grid color scheme. Users can change it at runtime from the Theme
-    /// panel when <see cref="ShowGridThemeToggle"/> is enabled.
+    /// Initial grid look. Most themes set colors; <see cref="GridTheme.Modern"/> also sets
+    /// font, spacing and icons and is a light look. Users can change it at runtime from the
+    /// Theme panel when <see cref="ShowGridThemeToggle"/> is enabled.
     /// </summary>
     [Parameter] public GridTheme Theme { get; set; } = GridTheme.Default;
 
@@ -785,7 +786,8 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
 
     /// <summary>
     /// Color used for the vertical column-reorder insertion pipe. Defaults to a
-    /// dark grey-black; callers can set any valid CSS color.
+    /// dark grey-black (the theme's blue under <see cref="GridTheme.Modern"/>); callers
+    /// can set any valid CSS color.
     /// </summary>
     [Parameter] public string ColumnReorderPipeColor { get; set; } = "#2b2b2b";
 
@@ -1010,6 +1012,10 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
             ? FxGridIconStyles.PlusMinus
             : null);   // Triangle → no inline style; CSS class drives it
 
+    // True while the group toggle shows a preset glyph with its preset style.
+    private bool UsesBuiltInGroupExpandIcon =>
+        CollapsedGlyph == null && ExpandedGlyph == null && ExpandIconStyle == null;
+
     private string ResolvedGroupItemTextColor =>
         !string.IsNullOrWhiteSpace(GroupItemTextColor)
             ? GroupItemTextColor.Trim()
@@ -1022,8 +1028,18 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
     // Uses color-mix() so any caller-supplied colour produces a sensible soft
     // tint without needing colour-space math in C#.
     private string GroupedColumnColorSoft => $"color-mix(in srgb, {ResolvedGroupItemTextColor} 12%, white)";
-    private string ResolvedColumnReorderPipeColor =>
-        string.IsNullOrWhiteSpace(ColumnReorderPipeColor) ? "#2b2b2b" : ColumnReorderPipeColor.Trim();
+    // The Modern theme draws the pipe in its blue unless the app picks another color; the
+    // default value itself cannot be told apart from an unset one, so it gives way too.
+    private string ResolvedColumnReorderPipeColor
+    {
+        get
+        {
+            var color = string.IsNullOrWhiteSpace(ColumnReorderPipeColor) ? "#2b2b2b" : ColumnReorderPipeColor.Trim();
+            return _activeGridTheme == GridTheme.Modern && string.Equals(color, "#2b2b2b", StringComparison.OrdinalIgnoreCase)
+                ? "#2563eb"
+                : color;
+        }
+    }
 
     private string? GroupItemTextStyle =>
         string.IsNullOrEmpty(ResolvedGroupItemTextColor) ? null : $"color:{ResolvedGroupItemTextColor};";
@@ -14705,7 +14721,7 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
                     if (authored <= 0) continue;
                     var hdr = floored.TryGetValue(col.Field, out var m) && m > 0
                         ? m
-                        : ColumnAutoFit.EstimateWidth(HeaderColumnDisplay(col), null, col.Type == ColumnType.Number);
+                        : ColumnAutoFit.EstimateWidth(HeaderColumnDisplay(col), null, col.Type == ColumnType.Number, ModernHeaderAllowancePx(col));
                     floored[col.Field] = Math.Max(hdr, authored);
                 }
                 measured = floored;
@@ -15271,9 +15287,12 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
                     ? "fx-group-expand-icon-plusminus"
                     : "fx-group-expand-icon-triangle";
                 var iconInlineStyle = ResolveExpandIconStyle();
+                // Marks the preset glyphs, so a theme may redraw them without
+                // overriding a caller's CollapsedGlyph / ExpandedGlyph / ExpandIconStyle.
+                var builtInIconClass = UsesBuiltInGroupExpandIcon ? " fx-group-expand-icon-builtin" : "";
 
                 builder.OpenElement(30, "span");
-                builder.AddAttribute(31, "class", $"fx-group-expand-icon {iconStyleClass} {(group.IsCollapsed ? "collapsed" : "expanded")}");
+                builder.AddAttribute(31, "class", $"fx-group-expand-icon {iconStyleClass}{builtInIconClass} {(group.IsCollapsed ? "collapsed" : "expanded")}");
                 if (!string.IsNullOrEmpty(iconInlineStyle))
                     builder.AddAttribute(32, "style", iconInlineStyle);
                 builder.AddAttribute(34, "onclick", EventCallback.Factory.Create(this, () => ToggleGroupCollapse(group)));
@@ -16874,7 +16893,59 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
     }
 
     private double EstimateColumnWidth(GridColumn col, IReadOnlyList<TValue> sample)
-        => ColumnAutoFit.EstimateWidth(col.DisplayHeader, sample.Select(item => GetCellDisplayValue(item, col)), col.Type == ColumnType.Number);
+        => ColumnAutoFit.EstimateWidth(col.DisplayHeader, sample.Select(item => GetCellDisplayValue(item, col)), col.Type == ColumnType.Number, ModernHeaderAllowancePx(col));
+
+    // Modern theme header boxes (GridControl.razor.css, Modern block): 12px + 6px padding and 1px
+    // borders when the header shows icons, and each icon's margin + box. The estimate adds the
+    // same 8px of air beside the caption as the browser measurement does.
+    private const double ModernHeaderEdgesPx = 12 + 6 + 2 + 8;
+    private const double ModernSortArrowPx = 4 + 8;
+    private const double ModernFilterClearPx = 4 + 12;
+    private const double ModernFilterIconPx = 4 + 14;
+    private const double ModernColumnMenuButtonPx = 3 + 16;
+    // A measured Modern header already keeps 8px beside its caption; an unsorted sortable column
+    // gets the rest of the sort arrow's room, plus 1px for the rounding of the width.
+    private const double ModernUnsortedSortArrowPx = ModernSortArrowPx - 8 + 1;
+
+    /// <summary>Under the Modern theme: the room the header needs beside its caption for the width
+    /// estimate, that is its padding, borders and every icon it can show (sort arrow, filter clear
+    /// badge, magnifier, column menu button), so the caption stays whole when the column is sorted
+    /// and filtered. 0 for other themes and for a header with no icons: the plain estimate.</summary>
+    private double ModernHeaderAllowancePx(GridColumn col)
+    {
+        if (_activeGridTheme != GridTheme.Modern)
+            return 0;
+        var icons = 0d;
+        if (AllowSorting && col.AllowSorting)
+            icons += ModernSortArrowPx;
+        if (AllowFiltering && col.AllowFiltering && ShowHeaderFilterIcon)
+            icons += ModernFilterClearPx + ModernFilterIconPx;
+        else if (!string.IsNullOrEmpty(col.Field) && HasActiveColumnFilter(col.Field))
+            icons += ModernFilterClearPx;
+        if (ShowColumnMenuButton && (EnableHeaderContextMenu || ShowColumnMenu))
+            icons += ModernColumnMenuButtonPx;
+        return icons > 0 ? ModernHeaderEdgesPx + icons : 0;
+    }
+
+    /// <summary>Under the Modern theme a measured header holds the icons it shows now. A sortable
+    /// column that is not sorted also gets the sort arrow's room, so a click on its header after a
+    /// best fit keeps the caption whole.</summary>
+    private void AddModernUnsortedSortArrowRoom(Dictionary<string, double> measured, List<GridColumn> columns)
+    {
+        if (!AllowSorting)
+            return;
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var col in columns)
+        {
+            var field = col.Field;
+            if (!col.AllowSorting || string.IsNullOrEmpty(field) || !done.Add(field))
+                continue;
+            if (_columnStates.TryGetValue(field, out var state) && state.SortDirection.HasValue)
+                continue;
+            if (measured.TryGetValue(field, out var px) && px > 0)
+                measured[field] = px + ModernUnsortedSortArrowPx;
+        }
+    }
 
     private string GetCellDisplayValue(object? item, GridColumn col)
     {
@@ -17847,6 +17918,7 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
                 SampleTexts = sample == null || isGroupedIndent
                     ? null
                     : () => sample.Select(item => GetCellDisplayValue(item, col)),
+                HeaderAllowancePx = ModernHeaderAllowancePx(col),
             };
         }).ToList();
 
@@ -17904,9 +17976,13 @@ public partial class GridControl<TValue> : FlexControlBase, IGridOwner, IAsyncDi
             return null;
         }
         _autoFitMeasuredContainerPx = 0;
-        return await ColumnAutoFit.MeasureAsync(_gridJsModule, _gridHostElement, fields, AutoFitSampleSize,
-            ColumnAutoFitDomOptions.Grid, containerPx => _autoFitCeilingPx = containerPx,
+        var modern = _activeGridTheme == GridTheme.Modern;
+        var measured = await ColumnAutoFit.MeasureAsync(_gridJsModule, _gridHostElement, fields, AutoFitSampleSize,
+            modern ? ColumnAutoFitDomOptions.GridModern : ColumnAutoFitDomOptions.Grid, containerPx => _autoFitCeilingPx = containerPx,
             BuildEveryRowAutoFitTexts(columns, view), containerPx => _autoFitMeasuredContainerPx = containerPx);
+        if (modern && measured != null)
+            AddModernUnsortedSortArrowRoom(measured, columns);
+        return measured;
     }
 
     /// <summary>When the host sets <see cref="AutoFitEveryRow"/> and its

@@ -40,6 +40,7 @@ public partial class GridControl<TValue>
     private static readonly GridThemeGalleryItem[] GridThemeGallery =
     [
         new(GridTheme.Default, "Default", "Light", "#e9e9e9", "#ffffff", "#ffffff", "#9a9a9a"),
+        new(GridTheme.Modern, "Modern", "Light", "#f8fafc", "#ffffff", "#fafbfd", "#cbd5e1"),
         new(GridTheme.Vb6Windows, "VB6 Windows", "Light", "#eeeeee", "#ffffff", "#ffffff", "#808080"),
         new(GridTheme.ExcelLightBlue, "Light Blue", "Light", "#d9eaf7", "#ffffff", "#edf7fd", "#5aa7d8"),
         new(GridTheme.ExcelLightGreen, "Light Green", "Light", "#e2f0d9", "#ffffff", "#f1f8eb", "#70ad47"),
@@ -173,8 +174,18 @@ public partial class GridControl<TValue>
         GridTheme.ExcelMediumBlue => "fx-grid-theme-excel-medium-blue",
         GridTheme.ExcelMediumGreen => "fx-grid-theme-excel-medium-green",
         GridTheme.ExcelDarkSlate => "fx-grid-theme-excel-dark-slate",
+        GridTheme.Modern => "fx-grid-theme-modern",
         _ => "fx-grid-theme-default"
     };
+
+    // The Sort and Choose Columns dialogs keep the classic dialog and button look, except
+    // under the Modern theme, where they take the plain dialog shell and buttons the edit
+    // dialog already uses.
+    private string GridDialogCssClass(string dialogClass) =>
+        _activeGridTheme == GridTheme.Modern ? dialogClass : $"fx-dialog-classic {dialogClass}";
+
+    private string GridDialogButtonCssClass(bool primary = false) =>
+        _activeGridTheme == GridTheme.Modern ? (primary ? "fx-primary" : "") : "fx-button-classic";
 
     private static IEnumerable<IGrouping<string, GridThemeGalleryItem>> ThemeGalleryGroups =>
         GridThemeGallery.GroupBy(t => t.Category);

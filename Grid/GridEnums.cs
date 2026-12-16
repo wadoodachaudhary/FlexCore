@@ -165,7 +165,9 @@ public enum GridTheme
     ExcelLightOrange,
     ExcelMediumBlue,
     ExcelMediumGreen,
-    ExcelDarkSlate
+    ExcelDarkSlate,
+    /// <summary>Page font at 13 px, roomy rows, light borders, rounded corners and chevron expanders.</summary>
+    Modern
 }
 
 public enum NewRowPosition

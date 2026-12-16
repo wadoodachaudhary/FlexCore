@@ -95,6 +95,14 @@ public partial class TreeGridControl<TValue> : Fx.ControlKit.FlexKitControlBase,
     [Parameter] public string? CssClass { get; set; }
 
     /// <summary>
+    /// Look of the tree grid. <see cref="GridTheme.Modern"/> matches the GridControl Modern look:
+    /// page font, light header and hairline borders, rounded corners, chevron expanders, and
+    /// restyled toolbar, filter popup, column panel and header menu, in a fixed light palette.
+    /// Expander glyphs, styles and templates you set still apply. Other values keep the default look.
+    /// </summary>
+    [Parameter] public GridTheme Theme { get; set; } = GridTheme.Default;
+
+    /// <summary>
     /// Pixels of horizontal indent added per tree level (before the expand
     /// icon). Default 16 — matches VB6's tight tree. Older callers using
     /// 40px-per-level can override to 40 to keep the previous wider look.
@@ -176,6 +184,29 @@ public partial class TreeGridControl<TValue> : Fx.ControlKit.FlexKitControlBase,
         LeafIconStyle ?? (NodeExpandIconStyle == GroupExpandIconStyle.PlusMinus
             ? FxGridIconStyles.LeafSpacer
             : null);
+
+    // Modern theme: classes for the built-in expander box. A caller's ExpandIconStyle,
+    // ExpandIconTemplate or Triangle preset is left as set; a caller's glyph keeps its
+    // text in the Modern box, and only the built-in glyph becomes a chevron.
+    private bool UsesGlyphExpandIcon =>
+        ExpandIconTemplate is null
+        && (NodeExpandIconStyle == GroupExpandIconStyle.PlusMinus || CollapsedGlyph != null || ExpandedGlyph != null);
+
+    private bool UseModernExpandBox =>
+        Theme == GridTheme.Modern && UsesGlyphExpandIcon && ExpandIconStyle is null;
+
+    internal string ModernExpandIconCss =>
+        !UseModernExpandBox ? ""
+        : CollapsedGlyph is null && ExpandedGlyph is null ? " fx-treegrid-expand-modern fx-treegrid-expand-chevron"
+        : " fx-treegrid-expand-modern";
+
+    // The leaf box matches the Modern expander's width unless the caller styled the leaf.
+    internal string ModernLeafIconCss =>
+        UseModernExpandBox && LeafIconStyle is null ? " fx-treegrid-leaf-modern" : "";
+
+    // Modern theme: marks the main button of a dialog (Apply sort, Save row, Move). Other
+    // themes pass null, so the button renders exactly as before.
+    private string? ModernPrimaryButtonCss => Theme == GridTheme.Modern ? "fx-primary" : null;
 
     internal string GetHeaderIconButtonCss(TreeGridColumn column) =>
         string.IsNullOrWhiteSpace(column.HeaderIconCssClass)
@@ -709,6 +740,8 @@ public partial class TreeGridControl<TValue> : Fx.ControlKit.FlexKitControlBase,
         get
         {
             var parts = new List<string> { "fx-treegrid" };
+            if (Theme == GridTheme.Modern)
+                parts.Add("fx-treegrid-theme-modern");
             if (!string.IsNullOrWhiteSpace(CssClass))
                 parts.Add(CssClass.Trim());
             if (ShowGridOptionsRail && ShowColumnOptionsButton)

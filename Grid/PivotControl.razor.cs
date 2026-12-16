@@ -26,6 +26,12 @@ public partial class PivotControl<TValue>
     [Parameter] public string Width { get; set; } = "";
     [Parameter] public bool AllowSorting { get; set; } = true;
     [Parameter] public string CssClass { get; set; } = "";
+    /// <summary>
+    /// Look of the pivot. <see cref="GridTheme.Modern"/> matches the GridControl Modern look:
+    /// page font, light header and hairline borders, rounded corners and a restyled field builder,
+    /// in a fixed light palette. Other values keep the default pivot look.
+    /// </summary>
+    [Parameter] public GridTheme Theme { get; set; } = GridTheme.Default;
     [Parameter] public string Style { get; set; } = "";
 
     /// <summary>Show the interactive field-builder panel with drag-and-drop zones.</summary>
